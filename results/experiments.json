@@ -1,0 +1,722 @@
+{
+  "generated_at": "2026-12-20T19:38:43+00:00",
+  "conditions": {
+    "python": "3.14.10",
+    "numpy": "2.5.5",
+    "pillow": "13.0.0",
+    "platform": "Linux-7.3.9_1-x86_64-with-glibc2.41",
+    "processor": "x86_64",
+    "cpu_count": 24,
+    "project_dir": "/home/fb/dev/bmt317/project"
+  },
+  "scalability": {
+    "sizes": [
+      100,
+      500,
+      1000,
+      5000,
+      10000,
+      50000
+    ],
+    "n_modes": 8,
+    "dp_unit_bytes": 64,
+    "dp_time_limit_s": 5.0,
+    "dp_memory_limit_mb": 200,
+    "seed_rule": "seed = 2026 + T; sentetik maliyet 2..4 birim taban + 1..2 birim/adim; yarisi 'gec acilan' karo olacak sekilde kazanc profili + gurultu",
+    "budget_rule": "butce_birimi = int(sum(taban_birimler) * 1.30)",
+    "repeats": "T<=5000: greedy/lagrangian 3 tekrar (medyan); T>=10000: 2 tekrar; DP: 1 tekrar (sure siniri 5 sn)",
+    "series": {
+      "greedy": [
+        {
+          "T": 100,
+          "time_ms": 1.1,
+          "min_ms": 1.098,
+          "max_ms": 1.111,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 25536,
+          "total_dist": 4914788.115020095,
+          "budget": 25536
+        },
+        {
+          "T": 500,
+          "time_ms": 5.491,
+          "min_ms": 5.483,
+          "max_ms": 5.646,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 122432,
+          "total_dist": 25335789.625348672,
+          "budget": 122432
+        },
+        {
+          "T": 1000,
+          "time_ms": 5.003,
+          "min_ms": 4.996,
+          "max_ms": 5.059,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 249024,
+          "total_dist": 50105124.11913313,
+          "budget": 249088
+        },
+        {
+          "T": 5000,
+          "time_ms": 26.193,
+          "min_ms": 26.129,
+          "max_ms": 26.671,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 1248576,
+          "total_dist": 255680601.73786882,
+          "budget": 1248640
+        },
+        {
+          "T": 10000,
+          "time_ms": 51.434,
+          "min_ms": 51.428,
+          "max_ms": 51.439,
+          "repeats": 2,
+          "status": "ok",
+          "total_cost": 2502400,
+          "total_dist": 512077052.0088067,
+          "budget": 2502400
+        },
+        {
+          "T": 50000,
+          "time_ms": 265.658,
+          "min_ms": 261.518,
+          "max_ms": 269.798,
+          "repeats": 2,
+          "status": "ok",
+          "total_cost": 12452992,
+          "total_dist": 2550230456.260618,
+          "budget": 12452992
+        }
+      ],
+      "lagrangian": [
+        {
+          "T": 100,
+          "time_ms": 1.811,
+          "min_ms": 1.789,
+          "max_ms": 1.904,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 25280,
+          "total_dist": 4792033.384912308,
+          "budget": 25536,
+          "lambda": 125.64187658578157,
+          "iterations": 41
+        },
+        {
+          "T": 500,
+          "time_ms": 3.993,
+          "min_ms": 3.6,
+          "max_ms": 6.932,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 122432,
+          "total_dist": 24622087.10237383,
+          "budget": 122432,
+          "lambda": 122.78596703370567,
+          "iterations": 41
+        },
+        {
+          "T": 1000,
+          "time_ms": 7.005,
+          "min_ms": 6.53,
+          "max_ms": 7.586,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 249088,
+          "total_dist": 48736127.961267725,
+          "budget": 249088,
+          "lambda": 123.25735181290656,
+          "iterations": 41
+        },
+        {
+          "T": 5000,
+          "time_ms": 32.294,
+          "min_ms": 32.197,
+          "max_ms": 32.308,
+          "repeats": 3,
+          "status": "ok",
+          "total_cost": 1248640,
+          "total_dist": 249103022.26675463,
+          "budget": 1248640,
+          "lambda": 126.3414603715064,
+          "iterations": 41
+        },
+        {
+          "T": 10000,
+          "time_ms": 71.395,
+          "min_ms": 70.959,
+          "max_ms": 71.832,
+          "repeats": 2,
+          "status": "ok",
+          "total_cost": 2502144,
+          "total_dist": 498889860.0726924,
+          "budget": 2502400,
+          "lambda": 124.1752602782799,
+          "iterations": 41
+        },
+        {
+          "T": 50000,
+          "time_ms": 341.94,
+          "min_ms": 340.486,
+          "max_ms": 343.393,
+          "repeats": 2,
+          "status": "ok",
+          "total_cost": 12452992,
+          "total_dist": 2483658036.13293,
+          "budget": 12452992,
+          "lambda": 125.11622874252498,
+          "iterations": 41
+        }
+      ],
+      "dp": [
+        {
+          "T": 100,
+          "time_ms": 5.283,
+          "status": "ok",
+          "unit_bytes": 64,
+          "budget_units": 399,
+          "projected_ops": 320000,
+          "choice_bytes": 40000,
+          "note": null,
+          "total_cost": 25536,
+          "total_dist": 4760785.300043214,
+          "memory_mb": 0.04
+        },
+        {
+          "T": 500,
+          "time_ms": 19.944,
+          "status": "ok",
+          "unit_bytes": 64,
+          "budget_units": 1913,
+          "projected_ops": 7656000,
+          "choice_bytes": 957000,
+          "note": null,
+          "total_cost": 122432,
+          "total_dist": 24622087.10237383,
+          "memory_mb": 0.91
+        },
+        {
+          "T": 1000,
+          "time_ms": 53.916,
+          "status": "ok",
+          "unit_bytes": 64,
+          "budget_units": 3892,
+          "projected_ops": 31144000,
+          "choice_bytes": 3893000,
+          "note": null,
+          "total_cost": 249088,
+          "total_dist": 48736127.961267725,
+          "memory_mb": 3.71
+        },
+        {
+          "T": 5000,
+          "time_ms": 694.588,
+          "status": "ok",
+          "unit_bytes": 64,
+          "budget_units": 19510,
+          "projected_ops": 780440000,
+          "choice_bytes": 97555000,
+          "note": null,
+          "total_cost": 1248640,
+          "total_dist": 249103022.26675463,
+          "memory_mb": 93.04
+        },
+        {
+          "T": 10000,
+          "time_ms": 0.0,
+          "status": "skipped_memory",
+          "unit_bytes": 64,
+          "budget_units": 39100,
+          "projected_ops": 3128080000,
+          "choice_bytes": 391010000,
+          "note": "Geri izleme tablosu bellek sınırını aşıyor (200 MB)"
+        },
+        {
+          "T": 50000,
+          "time_ms": 0.0,
+          "status": "skipped_memory",
+          "unit_bytes": 64,
+          "budget_units": 194578,
+          "projected_ops": 77831600000,
+          "choice_bytes": 9728950000,
+          "note": "Geri izleme tablosu bellek sınırını aşıyor (200 MB)"
+        }
+      ]
+    }
+  },
+  "optimality": {
+    "sample_id": "gece_sokak",
+    "sample_title": "Gece Şehri",
+    "image_size": [
+      1024,
+      768
+    ],
+    "n_tiles": 192,
+    "n_modes": 9,
+    "header_bytes": 609,
+    "budgets_kb": [
+      12,
+      24,
+      48,
+      72,
+      100,
+      140,
+      180
+    ],
+    "note": "WPSNR/PSNR ve amac D, RD tablosundan (her (karo,mod) gercek kodlama+decode ile olculdu).",
+    "methods": {
+      "uniform": {
+        "wpsnr": [
+          22.39,
+          22.78,
+          25.3,
+          25.3,
+          30.07,
+          47.21,
+          47.21
+        ],
+        "psnr": [
+          24.44,
+          24.85,
+          27.4,
+          27.4,
+          31.87,
+          48.13,
+          48.13
+        ],
+        "objective": [
+          406301240.6,
+          372092481.7,
+          208245241.9,
+          208245241.9,
+          69365244.9,
+          1339721.1,
+          1339721.1
+        ],
+        "used_bytes": [
+          8060,
+          12376,
+          38232,
+          38232,
+          75165,
+          135282,
+          135282
+        ],
+        "budget_pct": [
+          65.59,
+          50.36,
+          77.78,
+          51.86,
+          73.4,
+          94.37,
+          73.4
+        ],
+        "time_ms": [
+          0.034,
+          0.011,
+          0.013,
+          0.012,
+          0.011,
+          0.011,
+          0.011
+        ],
+        "exceeded": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "greedy": {
+        "wpsnr": [
+          23.69,
+          25.62,
+          29.37,
+          32.84,
+          40.49,
+          47.52,
+          48.74
+        ],
+        "psnr": [
+          25.45,
+          27.32,
+          30.76,
+          33.81,
+          40.04,
+          48.4,
+          49.96
+        ],
+        "objective": [
+          301670515.2,
+          193419701.5,
+          81574612.1,
+          36683298.6,
+          6303858.6,
+          1248828.8,
+          942737.0
+        ],
+        "used_bytes": [
+          12179,
+          24260,
+          49142,
+          73582,
+          102398,
+          143125,
+          184141
+        ],
+        "budget_pct": [
+          99.11,
+          98.71,
+          99.98,
+          99.8,
+          100.0,
+          99.84,
+          99.9
+        ],
+        "time_ms": [
+          1.042,
+          1.252,
+          1.503,
+          1.668,
+          1.902,
+          2.181,
+          2.322
+        ],
+        "exceeded": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "lagrangian": {
+        "wpsnr": [
+          23.83,
+          25.94,
+          29.45,
+          33.2,
+          40.63,
+          47.66,
+          48.74
+        ],
+        "psnr": [
+          25.48,
+          27.47,
+          30.66,
+          33.63,
+          40.07,
+          48.65,
+          49.96
+        ],
+        "objective": [
+          292164941.2,
+          179405805.0,
+          79978644.4,
+          33756973.1,
+          6104368.1,
+          1209296.6,
+          942737.0
+        ],
+        "used_bytes": [
+          12107,
+          24167,
+          48591,
+          73521,
+          102153,
+          143196,
+          184141
+        ],
+        "budget_pct": [
+          98.53,
+          98.34,
+          98.86,
+          99.72,
+          99.76,
+          99.89,
+          99.9
+        ],
+        "time_ms": [
+          0.716,
+          0.688,
+          0.689,
+          0.703,
+          0.667,
+          0.607,
+          0.516
+        ],
+        "exceeded": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "dp": {
+        "wpsnr": [
+          23.86,
+          26.01,
+          29.51,
+          33.22,
+          40.65,
+          47.65,
+          48.74
+        ],
+        "psnr": [
+          25.51,
+          27.51,
+          30.73,
+          33.67,
+          40.1,
+          48.64,
+          49.95
+        ],
+        "objective": [
+          289564123.5,
+          176738374.8,
+          78965244.5,
+          33596435.4,
+          6075151.6,
+          1211083.5,
+          942997.7
+        ],
+        "used_bytes": [
+          12286,
+          24576,
+          49067,
+          73641,
+          102213,
+          143042,
+          183799
+        ],
+        "budget_pct": [
+          99.98,
+          100.0,
+          99.83,
+          99.88,
+          99.82,
+          99.78,
+          99.72
+        ],
+        "time_ms": [
+          33.819,
+          64.377,
+          62.666,
+          82.359,
+          79.888,
+          77.997,
+          73.469
+        ],
+        "exceeded": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    "gaps_vs_dp": {
+      "uniform": {
+        "wpsnr_gap_db": [
+          1.471,
+          3.233,
+          4.211,
+          7.923,
+          10.576,
+          0.438,
+          1.525
+        ],
+        "objective_gap_pct": [
+          40.315,
+          110.533,
+          163.718,
+          519.843,
+          1041.786,
+          10.622,
+          42.07
+        ]
+      },
+      "greedy": {
+        "wpsnr_gap_db": [
+          0.178,
+          0.392,
+          0.141,
+          0.382,
+          0.16,
+          0.133,
+          -0.001
+        ],
+        "objective_gap_pct": [
+          4.181,
+          9.438,
+          3.304,
+          9.188,
+          3.765,
+          3.117,
+          -0.028
+        ]
+      },
+      "lagrangian": {
+        "wpsnr_gap_db": [
+          0.039,
+          0.065,
+          0.055,
+          0.021,
+          0.021,
+          -0.006,
+          -0.001
+        ],
+        "objective_gap_pct": [
+          0.898,
+          1.509,
+          1.283,
+          0.478,
+          0.481,
+          -0.148,
+          -0.028
+        ]
+      }
+    }
+  },
+  "external_reference": {
+    "sample_id": "gece_sokak",
+    "sample_title": "Gece Şehri",
+    "budgets_kb": [
+      24,
+      48,
+      72,
+      100,
+      140,
+      180
+    ],
+    "note": "Pillow JPEG kalitesi 1..95 araliginda binary search ile butceye sigdirilir (optimize=True). Bizim sonuclar gercek .bmb kodlama + decode ile olculur.",
+    "jpeg_quality": [
+      12,
+      34,
+      49,
+      78,
+      94,
+      95
+    ],
+    "jpeg_bytes": [
+      23221,
+      49062,
+      70185,
+      102101,
+      141949,
+      147001
+    ],
+    "jpeg_psnr": [
+      27.94,
+      32.09,
+      32.7,
+      45.63,
+      50.72,
+      51.35
+    ],
+    "jpeg_ssim": [
+      0.8641,
+      0.9404,
+      0.9515,
+      0.9965,
+      0.9993,
+      0.9995
+    ],
+    "modern_bytes": [
+      24167,
+      48591,
+      73521,
+      102153,
+      143196,
+      184141
+    ],
+    "modern_psnr": [
+      27.47,
+      30.66,
+      33.63,
+      40.07,
+      48.65,
+      49.96
+    ],
+    "modern_ssim": [
+      0.831,
+      0.9016,
+      0.9352,
+      0.9764,
+      0.9987,
+      0.9989
+    ],
+    "modern_wpsnr": [
+      25.94,
+      29.45,
+      33.2,
+      40.63,
+      47.66,
+      48.74
+    ],
+    "uniform_bytes": [
+      12376,
+      38232,
+      38232,
+      75165,
+      135282,
+      135282
+    ],
+    "uniform_psnr": [
+      24.85,
+      27.4,
+      27.4,
+      31.87,
+      48.13,
+      48.13
+    ],
+    "uniform_ssim": [
+      0.7623,
+      0.8554,
+      0.8554,
+      0.9356,
+      0.9989,
+      0.9989
+    ],
+    "uniform_wpsnr": [
+      22.78,
+      25.3,
+      25.3,
+      30.07,
+      47.21,
+      47.21
+    ]
+  },
+  "huffman_vs_fixed": {
+    "payload_bytes": 64594,
+    "huff_bits": 516036,
+    "fixed_bits": 901003,
+    "fixed_bytes": 112626,
+    "n_symbols": 94775,
+    "amp_bits": 142803,
+    "huffman_saving_pct": 42.726494806343595,
+    "budget_kb": 64,
+    "method": "lagrangian",
+    "header_bytes": 609,
+    "huffman_payload_bytes": 64594,
+    "fixed_payload_bytes": 112626
+  },
+  "total_benchmark_s": 7.9
+}

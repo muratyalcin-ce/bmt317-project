@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BMT317 · İçerik Duyarlı Adaptif Sıkıştırma ve Bit Bütçesi Motoru</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">BMB</div>
+      <div class="brand-text">
+        <h1>İçerik Duyarlı Adaptif Sıkıştırma <span>&amp; Bit Bütçesi Optimizasyon Motoru</span></h1>
+        <p>BMT317 Algoritmalar Dönem Projesi · Mini-JPEG codec + 4 tahsis algoritması · Tamamen çevrimdışı</p>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="image">🖼️ Görsel</button>
+      <button class="tab-btn" data-tab="video">🎬 Video</button>
+      <button class="tab-btn" data-tab="experiments">📊 Deneyler</button>
+      <button class="tab-btn" data-tab="algorithms">🧠 Algoritmalar</button>
+    </nav>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 1) GÖRSEL SEKMESİ                                                     -->
+  <!-- ===================================================================== -->
+  <main class="tab-panel active" id="tab-image">
+    <section class="control-card">
+      <div class="control-row">
+        <div class="control-block grow">
+          <div class="label">1 · Örnek görsel</div>
+          <div class="sample-list" id="sample-list"></div>
+        </div>
+      </div>
+      <div class="control-row budget-row">
+        <div class="control-block grow">
+          <div class="label">2 · Bit bütçesi <span class="label-hint">(bant genişliği × süre; başlık payı düşülür)</span></div>
+          <div class="preset-list" id="preset-list"></div>
+          <div class="slider-wrap">
+            <input type="range" id="budget-slider" min="3" max="240" step="1" value="47">
+            <div class="budget-display">
+              <span id="budget-value">47</span><span class="unit">KB</span>
+            </div>
+          </div>
+          <div class="budget-foot">
+            <span id="budget-bytes">48.128 bayt</span>
+            <span id="budget-min-note"></span>
+          </div>
+        </div>
+        <div class="control-block action-block">
+          <button class="btn primary big" id="solve-btn">⚡ Sıkıştır ve Karşılaştır</button>
+          <div class="status" id="solve-status">Hazır.</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="image-loading" class="loading-overlay hidden">
+      <div class="spinner"></div>
+      <div class="loading-text">RD tablosu hazırlanıyor, 4 yöntem çalıştırılıyor, gerçek <code>.bmb</code> dosyaları kodlanıp decode ediliyor…</div>
+      <div class="loading-sub">Bu işlem her sayıyı gerçek kodlama + çözme ile ölçer.</div>
+    </div>
+
+    <div id="image-results">
+      <!-- Orijinal + önem haritası -->
+      <section class="card original-card">
+        <div class="card-head">
+          <div>
+            <h2>Orijinal görüntü ve içerik analizi</h2>
+            <p class="muted" id="original-meta">—</p>
+          </div>
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" id="toggle-grid" checked> Karo ızgarası</label>
+            <label class="toggle"><input type="checkbox" id="toggle-importance"> Önem haritası</label>
+            <span class="hint-chip">Bölge seçmek için görüntü üzerinde sürükleyin → senkron zoom</span>
+          </div>
+        </div>
+        <div class="orig-grid">
+          <div class="canvas-shell">
+            <canvas id="original-canvas" width="1024" height="768"></canvas>
+          </div>
+          <aside class="orig-side">
+            <h3>Önem haritası nasıl hesaplanıyor?</h3>
+            <div class="formula">w<sub>i</sub> = 0.25 + 0.75 · normalize(
+              <span class="c-grad">0.45·gradyan</span> +
+              <span class="c-var">0.35·varyans</span> +
+              <span class="c-cen">0.20·merkez</span>)</div>
+            <ul class="mini-list">
+              <li><b>Gradyan enerjisi</b> (|dx|+|dy|): kenarlar, yazı, mimari detay.</li>
+              <li><b>Yerel varyans</b>: doku yoğunluğu.</li>
+              <li><b>Merkez önceliği</b>: hafif kompozisyon önceliği.</li>
+              <li><b>Taban 0.25:</b> düz alanlara sıfır önem verip bantlaşmayı önler. <b>Tavan 1.0:</b> gürültülü dokunun bütçeyi sömürmesini engeller.</li>
+            </ul>
+            <div class="legend-row">
+              <div class="gradient-bar importance-gradient"></div>
+              <div class="legend-labels"><span>0.25 (düşük)</span><span>1.00 (yüksek)</span></div>
+            </div>
+            <h3 style="margin-top:14px">En önemli 5 karo</h3>
+            <div id="top-tiles" class="top-tiles"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Yöntem kartları -->
+      <section class="results-section">
+        <div class="section-head">
+          <div>
+            <h2>Aynı bütçe, dört farklı tahsis yöntemi</h2>
+            <p class="muted">Her kartta gerçek <code>.bmb</code> dosyası decode edilmiş görüntü, gerçek dosya boyutu ve ölçülmüş metrikler vardır.</p>
+          </div>
+          <div class="view-switch">
+            <span class="label">Kaplama:</span>
+            <button class="seg-btn active" data-view="coded">Kodlanmış</button>
+            <button class="seg-btn" data-view="quality">Kalite haritası</button>
+            <button class="seg-btn" data-view="resolution">Etkin çözünürlük</button>
+            <button class="seg-btn" data-view="mode">Mod haritası</button>
+          </div>
+        </div>
+        <div class="method-cards" id="method-cards"></div>
+        <div class="mode-legend" id="mode-legend"></div>
+      </section>
+
+      <!-- Senkron zoom -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Senkron zoom — seçilen bölge tüm yöntemlerde</h2>
+            <p class="muted" id="zoom-info">Orijinal görüntüde bir dikdörtgen seçin.</p>
+          </div>
+        </div>
+        <div class="zoom-row" id="zoom-row"></div>
+      </section>
+
+      <!-- Greedy animasyonu -->
+      <section class="card two-col">
+        <div>
+          <div class="card-head">
+            <div>
+              <h2>Greedy adım adım: bütçe nasıl doluyor?</h2>
+              <p class="muted">Her adımda “bit başına kazanç” oranı en yüksek karo yükseltilir. Renk = karonun o anki modu.</p>
+            </div>
+          </div>
+          <div class="anim-wrap">
+            <canvas id="anim-canvas" width="1024" height="768"></canvas>
+          </div>
+          <div class="anim-legend" id="anim-legend"></div>
+        </div>
+        <div class="anim-panel">
+          <div class="anim-controls">
+            <button class="btn primary" id="anim-play">▶ Başlat</button>
+            <button class="btn" id="anim-step">Adım +1</button>
+            <button class="btn" id="anim-reset">⟲ Sıfırla</button>
+            <select id="anim-speed" class="select">
+              <option value="120">1× (yavaş)</option>
+              <option value="40" selected>3×</option>
+              <option value="12">10×</option>
+              <option value="0">Anında bitir</option>
+            </select>
+          </div>
+          <div class="anim-progress">
+            <div class="progress-bar"><div id="anim-progress-fill"></div></div>
+            <div class="progress-text" id="anim-progress-text">—</div>
+          </div>
+          <div class="anim-step-box" id="anim-step-info">Başlat’a basın.</div>
+          <div class="anim-stats" id="anim-stats"></div>
+        </div>
+      </section>
+
+      <!-- Grafikler -->
+      <section class="charts-grid">
+        <div class="card chart-card">
+          <h3>Bütçe–kalite eğrisi (RD eğrisi)</h3>
+          <p class="muted small">WPSNR (dB) — bütçe (KB). Noktalar RD tablosundan; seçili bütçe dikey çizgi.</p>
+          <div class="chart-box"><canvas id="chart-rd"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Tahsis süresi karşılaştırması</h3>
+          <p class="muted small">Yalnızca tahsis algoritmasının süresi (ms, log ölçek). Kodlama/decode tüm yöntemlerde aynı codec ile yapılır.</p>
+          <div class="chart-box"><canvas id="chart-time"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Mod dağılımı: bütçe nereye gitti?</h3>
+          <p class="muted small">Her yöntemin kaç karoyu hangi moda atadığı (yığılmış).</p>
+          <div class="chart-box"><canvas id="chart-modes"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Bit akışı aşamaları (waterfall)</h3>
+          <p class="muted small">Seçili yöntem için: ham RGB → kuantize katsayı (int16) → 8-bit sabit sembol akışı → Huffman payload → <code>.bmb</code> dosyası.</p>
+          <div class="wf-select"><label>Yöntem:
+            <select id="waterfall-method" class="select">
+              <option value="lagrangian">Modern (Lagrangian)</option>
+              <option value="greedy">Greedy</option>
+              <option value="uniform">Uniform</option>
+              <option value="dp">DP Referans</option>
+            </select></label></div>
+          <div class="chart-box"><canvas id="chart-waterfall"></canvas></div>
+          <div class="wf-note" id="waterfall-note"></div>
+        </div>
+      </section>
+
+      <!-- RD düzlemi -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Modern yöntemin sırrı: RD düzlemi, dışbükey zarf ve λ</h2>
+            <p class="muted">Her nokta bir aday mod (R = payload baytı, D = ağırlıklı bozulma). Alt dışbükey zarf üzerindeki noktalar λ için adaylardır; eğimi <b>−λ/A</b> olan teğet doğru seçilen modu verir.</p>
+          </div>
+          <div class="rd-controls">
+            <button class="btn" id="rd-prev">◀</button>
+            <input type="range" id="rd-tile-slider" min="0" max="191" step="1" value="0">
+            <button class="btn" id="rd-next">▶</button>
+          </div>
+        </div>
+        <div class="rd-grid">
+          <div class="chart-box rd-chart-box"><canvas id="chart-rdplane"></canvas></div>
+          <aside class="rd-side">
+            <div class="rd-tile-title" id="rd-tile-info">Karo #—</div>
+            <div class="kv"><span>Seçilen λ</span><b id="rd-lambda-info">—</b></div>
+            <div class="kv"><span>Karo alanı A</span><b id="rd-area-info">—</b></div>
+            <div class="kv"><span>Teğet eğimi −λ/A</span><b id="rd-slope-info">—</b></div>
+            <div class="rd-selections" id="rd-selections"></div>
+            <div class="rd-help">
+              <p><b>Neden çalışır?</b> Verilen λ, “bitin gölge fiyatı”dır. Her karo bağımsız olarak <code>D<sub>i</sub>(m) + λ·R<sub>i</sub>(m)</code> ifadesini minimize eden modu seçer. λ büyükse bit pahalıdır → az bit; küçükse bit ucuzdur → çok bit.</p>
+              <p>Toplam bit λ arttıkça azalır. Bütçeyi aşmayan en küçük λ, <b>binary search</b> ile bulunur; kalan bütçe zarf üzerindeki sonraki noktalarla küçük bir greedy tamamlama ile kullanılır.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 2) VİDEO SEKMESİ                                                      -->
+  <!-- ===================================================================== -->
+  <main class="tab-panel" id="tab-video">
+    <section class="control-card">
+      <div class="control-row">
+        <div class="control-block grow">
+          <div class="label">Video bütçesi <span class="label-hint">(4 sn klip; 64 / 128 / 256 kbps karşılığı)</span></div>
+          <div class="preset-list" id="video-budget-buttons"></div>
+          <p class="muted small" id="video-budget-formula"></p>
+        </div>
+        <div class="control-block action-block">
+          <div class="status" id="video-status">Hazır.</div>
+        </div>
+      </div>
+    </section>
+    <div class="video-layout">
+      <div class="video-main">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Senkron oynatma: Orijinal · Uniform baseline · Modern (Lagrangian RDO)</h2>
+              <p class="muted" id="video-meta-line">—</p>
+            </div>
+          </div>
+          <div class="video-grid">
+            <div class="video-cell">
+              <div class="video-title">Orijinal <span class="badge gray" id="vbadge-orig">—</span></div>
+              <video id="video-orig" muted playsinline preload="auto" src="/assets/clip.mp4"></video>
+            </div>
+            <div class="video-cell">
+              <div class="video-title">Uniform baseline <span class="badge amber" id="vbadge-uniform">—</span></div>
+              <video id="video-uniform" muted playsinline preload="auto"></video>
+            </div>
+            <div class="video-cell">
+              <div class="video-title">Modern: Lagrangian RDO <span class="badge violet" id="vbadge-modern">—</span></div>
+              <video id="video-modern" muted playsinline preload="auto"></video>
+            </div>
+          </div>
+          <div class="video-controls">
+            <button class="btn primary" id="video-play">▶ Oynat</button>
+            <input type="range" id="video-seek" min="0" max="39" step="1" value="0">
+            <span class="video-time" id="video-frame-label">Kare 0 / 39</span>
+            <button class="btn small" id="video-prev">◀</button>
+            <button class="btn small" id="video-next">▶</button>
+          </div>
+          <p class="muted small">Not: Oynatıcılar izleme içindir (H.264 mp4). <b>Gerçek sıkıştırılmış boyut</b> = kendi <code>.bmv</code> bit akışımızın bayt sayısıdır, mp4 dosya boyutu değildir.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Seçili kare: yan yana inceleme</h2>
+              <p class="muted" id="video-frame-psnr">—</p>
+            </div>
+          </div>
+          <div class="video-frame-grid" id="video-frame-images"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Zaman × karo mod haritası</h2>
+              <p class="muted">Satır = karo (40 karo, 5×8 ızgara), sütun = kare (0..39). Renk seçilen modun çözünürlük/kalite seviyesidir. Gri sütunlar <b>skip</b> edilen (önceki karenin kopyası, 1 bayt) karelerdir. Bir hücreye tıklayarak kareyi seçebilirsiniz.</p>
+            </div>
+            <div class="map-current" id="map-frame-label">Seçili kare: 0</div>
+          </div>
+          <div class="map-grid">
+            <div class="map-cell">
+              <div class="map-title">Uniform baseline</div>
+              <canvas id="map-uniform-canvas" width="900" height="350"></canvas>
+            </div>
+            <div class="map-cell">
+              <div class="map-title">Modern (Lagrangian RDO)</div>
+              <canvas id="map-modern-canvas" width="900" height="350"></canvas>
+            </div>
+          </div>
+          <div class="mode-legend" id="video-mode-legend"></div>
+          <div class="map-tooltip hidden" id="map-tooltip"></div>
+        </section>
+
+        <section class="charts-grid">
+          <div class="card chart-card">
+            <h3>Kare başına sıkıştırılmış boyut</h3>
+            <p class="muted small">Kare başlığı + karo payload'ları (bayt). Global başlık (~230 B) toplam dosyaya ayrıca eklenir. Gri bantlar skip kareleri.</p>
+            <div class="chart-box"><canvas id="video-chart-bits"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <h3>Kare başına PSNR</h3>
+            <p class="muted small">Decode edilmiş kare ile orijinal kare arasında (dB). Gri bantlar skip kareleri.</p>
+            <div class="chart-box"><canvas id="video-chart-psnr"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <h3>Zamansal önem skoru ve bütçe payı</h3>
+            <p class="muted small">Karmaşıklık + hareket → 5 karelik hareketli ortalama (kalite titremesini önler) → modern yöntemin kare bütçesi.</p>
+            <div class="chart-box"><canvas id="video-chart-importance"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <h3>Yöntem özeti</h3>
+            <div id="video-summary" class="video-summary"></div>
+            <div id="video-downloads" class="video-downloads"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <section class="card limitation-card">
+      <h3>Dürüst sınırlar</h3>
+      <p>Bu video modu <b>yalnızca intra kodlama + skip</b> kullanır: hareket telafisi (motion estimation/compensation) ve kareler arası tahmin (P/B-frame residual) <b>yoktur</b>. Bu yüzden AV1/H.264 oranlarına yetişmesi beklenmez. Gösterilmek istenen mekanizma; (1) kare içi içerik-duyarlı bit tahsisi, (2) zamansal önem ağırlıklı bütçe dağıtımı ve (3) neredeyse aynı karelerin atlanmasıdır.</p>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 3) DENEYLER SEKMESİ                                                   -->
+  <!-- ===================================================================== -->
+  <main class="tab-panel" id="tab-experiments">
+    <div id="exp-loading" class="loading-inline">Deney sonuçları yükleniyor…</div>
+    <div id="exp-content" class="hidden">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Deney koşulları</h2>
+            <p class="muted">Tüm sayılar <code>benchmark.py</code> çalıştırılarak üretilmiş <code>results/experiments.json</code> dosyasından gelir. Hiçbir değer elle yazılmamıştır.</p>
+          </div>
+          <span class="badge green" id="exp-generated"></span>
+        </div>
+        <div class="conditions-grid" id="exp-conditions"></div>
+        <p class="muted small" id="exp-total-time"></p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>A · Ölçeklenebilirlik: neden DP yerine Lagrangian RDO?</h2>
+            <p class="muted">Sentetik ama gerçekçi RD tablolarıyla T = 100 → 50.000 karo. Log-log eksende Greedy / Lagrangian / DP süreleri. DP pseudo-polynomial'dir: <code>O(T·B·L)</code>. Bellek/süre sınırına takılan noktalar dürüstçe işaretlenir.</p>
+          </div>
+        </div>
+        <div class="two-col-chart">
+          <div class="chart-box chart-tall"><canvas id="chart-scalability"></canvas></div>
+          <div class="table-wrap"><table id="scalability-table" class="data-table"></table></div>
+        </div>
+        <p class="muted small" id="scalability-note"></p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>B · Optimalite farkı: Greedy ve Modern, optimuma ne kadar yakın?</h2>
+            <p class="muted" id="optimality-desc">Gerçek görsel üzerinde aynı bütçelerde 4 yöntem. DP referansı, bütçe birimine yuvarlanmış modelde tam optimaldir; WPSNR farkı DP'ye göre raporlanır.</p>
+          </div>
+        </div>
+        <div class="two-col-chart">
+          <div class="chart-box chart-tall"><canvas id="chart-optimality"></canvas></div>
+          <div class="table-wrap"><table id="optimality-table" class="data-table"></table></div>
+        </div>
+        <div class="two-col-chart" style="margin-top:14px">
+          <div class="chart-box"><canvas id="chart-gap"></canvas></div>
+          <div class="table-wrap"><table id="gap-table" class="data-table"></table></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>C · Harici referans: kendi codec'imiz Pillow JPEG'e karşı</h2>
+            <p class="muted">Pillow JPEG kalitesi binary search ile aynı dosya boyutuna eşitlenir. Burada hazır kütüphane yalnızca <b>referans</b> olarak kullanılır; çekirdek codec tamamen bize aittir.</p>
+          </div>
+        </div>
+        <div class="two-col-chart">
+          <div class="chart-box chart-tall"><canvas id="chart-external"></canvas></div>
+          <div class="table-wrap"><table id="external-table" class="data-table"></table></div>
+        </div>
+        <p class="muted small" id="external-note"></p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>D · Huffman kodlama ne kazandırdı?</h2>
+            <p class="muted">Aynı sembol akışı 8-bit sabit kodla ve kanonik Huffman ile kodlanır; aradaki fark yalnızca entropi kodlamadır.</p>
+          </div>
+        </div>
+        <div class="huffman-grid" id="huffman-card"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 4) ALGORİTMALAR SEKMESİ                                               -->
+  <!-- ===================================================================== -->
+  <main class="tab-panel" id="tab-algorithms">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Sistem mimarisi: analiz et, ölç, tahsis et, gerçekten kodla</h2>
+          <p class="muted">Offline (dosya tabanlı) çalışır: önce analiz + iki geçişli RD tablosu, sonra bütçe tahsisi ve gerçek bit akışı üretimi.</p>
+        </div>
+      </div>
+      <div class="pipeline">
+        <div class="pipe-step"><div class="pipe-icon">🖼️</div><b>Görsel / Video</b><span>RGB kareler</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step"><div class="pipe-icon">🔍</div><b>İçerik Analizi</b><span>64×64 karo ızgarası + önem haritası w<sub>i</sub></span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step"><div class="pipe-icon">🪜</div><b>Aday Mod Merdiveni</b><span>çözünürlük (Tam, 1/2, 1/4, 1/8) × kalite Q</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step"><div class="pipe-icon">📐</div><b>RD Tablosu</b><span>her (karo, mod) gerçek kodlanır: (R<sub>i</sub>(m), D<sub>i</sub>(m))</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step"><div class="pipe-icon">⚖️</div><b>Bütçe Tahsisi</b><span>Uniform+BS · Greedy · Lagrangian RDO · DP referans</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step"><div class="pipe-icon">📦</div><b>Mini-JPEG Codec</b><span>DCT → kuantizasyon → zigzag → RLE → Huffman → <code>.bmb</code></span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step"><div class="pipe-icon">📏</div><b>Decoder + Metrikler</b><span>PSNR · SSIM · WPSNR · gerçek dosya boyutu</span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Aynı alt problem, dört yöntem</h2>
+          <p class="muted">Alt problem: <b>T karoya, her karo için bir aday mod seçerek toplam payload baytını B bütçesi içinde tutarken ağırlıklı toplam bozulmayı en aza indirmek.</b></p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table complex-table">
+          <thead>
+            <tr><th>Yöntem</th><th>Yaklaşım</th><th>Zaman karmaşıklığı</th><th>Bellek</th><th>Nasıl çalışır?</th><th>Rol</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b class="c-amber">Uniform + Binary Search</b></td>
+              <td>Arama (Binary Search)</td>
+              <td><code>O(T · log L)</code></td>
+              <td><code>O(1)</code> ek</td>
+              <td>Tüm karolara aynı mod. Toplam maliyeti bütçeyi aşmayan en yüksek modu mod listesinde binary search ile bulur.</td>
+              <td>İlkel baseline. İçerikten habersiz; bütçeyi çoğu zaman tam kullanamaz (mod sıçraması).</td>
+            </tr>
+            <tr>
+              <td><b class="c-sky">Greedy Artımlı Tahsis</b></td>
+              <td>Açgözlü (Greedy) + Max-Heap</td>
+              <td><code>O(T · L · log T)</code></td>
+              <td><code>O(T · L)</code></td>
+              <td>Her karo en düşük modda başlar. Max-heap ile <code>(ΔD)/(ΔR)</code> oranı en yüksek yükseltmeyi yapar; bütçe yetmeyince durur. <code>heapq</code> = min-merge öncelik kuyruğu.</td>
+              <td>İçerik-duyarlı ilk akıllı adım, çok hızlı ve animasyonu net. Ama yükseltmeler bağımlı; sezgisel, optimal değil.</td>
+            </tr>
+            <tr>
+              <td><b class="c-violet">Lagrangian RDO</b></td>
+              <td>Dışbükey zarf + λ (modern optimizasyon)</td>
+              <td><code>~O(T · L · K)</code><br><span class="muted small">K ≈ 40–55 λ denemesi + zarf O(T·L)</span></td>
+              <td><code>O(T · L)</code></td>
+              <td>Her karonun (R,D) noktalarından alt dışbükey zarf (stack). Verilen λ için her karo bağımsız <code>D + λR</code> minimize eder. Toplam bit λ ile azalır → bütçeyi aşmayan en küçük λ binary search. Kalan bütçe için zarf üzerinde küçük greedy tamamlama.</td>
+              <td><b>Modern:</b> H.264/HEVC/AV1 RDO ve YouTube/Netflix per-title RD eğrisi mantığının açık, ölçülebilir hali. Bütçe biriminden bağımsız ölçeklenir.</td>
+            </tr>
+            <tr>
+              <td><b class="c-green">DP Referans</b></td>
+              <td>Dinamik Programlama (Multiple-Choice Knapsack)</td>
+              <td><code>O(T · B<sub>u</sub> · L)</code><br><span class="muted small">pseudo-polynomial</span></td>
+              <td><code>O(T · B<sub>u</sub>)</code></td>
+              <td>Bütçeyi <code>u</code> baytlık birimlere böler (maliyetler yukarı yuvarlanır). <code>dp[t][b] = min<sub>m</sub>(dp[t-1][b-c<sub>t,m</sub>] + D<sub>t,m</sub>)</code>; seçim tablosundan geri izleme. İç döngü numpy ile vektörize.</td>
+              <td>“Greedy ve modern optimuma ne yakın?” sorusunun bilimsel referansı. Bellek/süre duvarı ölçeklenebilirlik grafiğinde kanıtlanır.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="two-col-cards">
+      <div class="card">
+        <h3>Codec içindeki algoritmalar (hepsi bize ait)</h3>
+        <ul class="algo-list">
+          <li><b>2B DCT (8×8):</b> <code>F = C · f · C<sup>T</sup></code> matris çarpımı; blok başına sabit 8×8 olduğu için <code>O(B·8³) = O(B)</code>. Önceden hesaplanmış kosinüs matrisi kullanılır.</li>
+          <li><b>Kuantizasyon + zigzag:</b> JPEG T.81 taban tabloları Q ile ölçeklenir; <code>O(B·64)</code>.</li>
+          <li><b>RLE (sıfır koşusu):</b> DC farkı + AC (run, size) sembolleri; ZRL/EOB; <code>O(B·64)</code>.</li>
+          <li><b>Kanonik Huffman:</b> Tüm karolar/modlar üzerinden tek frekans tablosu; <code>heapq</code> ile greedy ağaç birleştirme <code>O(σ log σ)</code>, kodlama <code>O(N)</code>. σ=194 sembol. Kod uzunlukları başlıkta taşınır.</li>
+          <li><b>Kod çözme:</b> kanonik kod tablosu + bit okuyucu; <code>O(N)</code>.</li>
+          <li><b>PSNR / SSIM / WPSNR:</b> SSIM gri seviyede 11×11 ayrılabilir Gauss (σ=1.5), <code>O(piksel·11)</code>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Neyi neden yaptık?</h3>
+        <ul class="algo-list">
+          <li><b>Neden iki geçiş?</b> Offline çalışıyoruz. Önce her (karo, mod) gerçekten kodlanıp bozulma ölçülür; tahsis kararları gerçek ölçüme dayanır. Tahmini bitlerle karşılaştırma yapmak dürüst olmazdı.</li>
+          <li><b>Neden sabit Huffman (tüm modlar için tek tablo)?</b> Tablo her mod ve karoda geçerli olur; RD tablosundaki bit sayıları kesindir, dosya başlığında bir kez taşınır.</li>
+          <li><b>Neden karo başına byte hizalama?</b> Birkaç bit israf eder ama karo boyutları kesin toplanabilir olur; “dosya ≤ bütçe” garantisini kanıtlanabilir kılar. (Sunumda bilinçli tercih olarak anlatılır.)</li>
+          <li><b>Neden ağırlıklı bozulma?</b> <code>D<sub>i</sub>(m) = w<sub>i</sub>·A<sub>i</sub>·MSE<sub>i</sub>(m)</code>. Böylece yüksek önemli bölgelerdeki hata daha pahalıdır; WPSNR bu iddiayı ölçer.</li>
+          <li><b>Neden λ binary search?</b> Toplam maliyet λ'ya göre monoton azalır (zarf sayesinde); <code>O(log aralık)</code> deneme yeterlidir. Sabit 40–55 iterasyon kesinliği garanti eder.</li>
+          <li><b>Hazır kütüphaneler:</b> numpy (dizi/matris, DP vektörizasyonu), Pillow (görsel I/O + harici JPEG referansı), imageio-ffmpeg (mp4 okuma/yazma), Chart.js (yalnızca grafik; yerel kopya). Algoritma mantığı bize aittir; <code>cv2.imencode</code>/PIL JPEG çekirdek codec olarak kullanılmaz.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="two-col-cards">
+      <div class="card">
+        <h3>Gerçek dünyadaki karşılıkları</h3>
+        <div class="mapping">
+          <div class="map-item"><span>YouTube per-title / Netflix per-shot RD eğrileri</span><b>→</b><span>Karo bazlı RD tablosu ve dışbükey zarf</span></div>
+          <div class="map-item"><span>Codec RDO / λ (H.264, HEVC, AV1)</span><b>→</b><span>Lagrangian <code>D + λR</code> mod seçimi</span></div>
+          <div class="map-item"><span>AQ (Adaptive Quantization) / ROI</span><b>→</b><span>Karo önem ağırlığı + mod merdiveni</span></div>
+          <div class="map-item"><span>ABR (Adaptive Bitrate)</span><b>→</b><span>Tek toplam bütçe B = bant genişliği × süre</span></div>
+          <div class="map-item"><span>JPEG (ITU-T T.81)</span><b>→</b><span>8×8 DCT, kuantizasyon, zigzag, RLE, Huffman</span></div>
+          <div class="map-item"><span>Çözünürlük merdiveni (1080p→720p→360p)</span><b>→</b><span>Karo bazında Tam → 1/2 → 1/4 → 1/8</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Sınırlamalar ve gelecek işler</h3>
+        <ul class="algo-list">
+          <li><b>Codec:</b> 4:4:4 (kroma alt örnekleme yok), tek geçişli statik Huffman (bağlamsal/aritmetik kodlama yok), bloklar arası tahmin yok (sadece kare içi).</li>
+          <li><b>Video:</b> Hareket telafisi / P-B kare yok; intra + skip. Kareler bağımsız sıkıştırılır; bu yüzden oranlar H.264/AV1'in gerisindedir.</li>
+          <li><b>Metrikler:</b> PSNR, SSIM, WPSNR. VMAF gibi algısal metrikler kapsam dışı (gelecek iş).</li>
+          <li><b>DP:</b> Bütçe birimi yuvarlaması nedeniyle gerçek görselde tam optimal olmayabilir; birim küçüldükçe optimala yaklaşır, maliyet artar.</li>
+          <li><b>Gelecek:</b> Quadtree bölütleme, kroma 4:2:0, hareket telafisi, Huffman ağacı görselleştirmesi, SSIM ısı haritası, canlı yayın için hızlı mod.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card closing-card">
+      <h2>Kapanış cümlesi</h2>
+      <blockquote>“YouTube'un ve modern codec'lerin örtük yaptığı içerik-duyarlı bit tahsisini; karo bazında, dört farklı algoritmayla açık, ölçülebilir ve gerçek bir bit akışı üzerinde gösterdik.”</blockquote>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>BMT317 Algoritmalar Dönem Projesi · Gazi Üniversitesi Bilgisayar Mühendisliği</span>
+    <span>Offline demo · Tüm sayılar yerel kod çalıştırmalarından üretilir</span>
+  </footer>
+</div>
+
+<script src="/vendor/chart.umd.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# --- IDE / editör / işletim sistemi ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Çalışma zamanında üretilen dosyalar ---
+# Dashboard çalışırken decode edilen PNG'ler ilk istekte yeniden üretilir;
+# RD tabloları, eğriler ve video sonuçları (cache/rd, cache/curves, cache/video)
+# çevrimdışı demo için repoda tutulur.
+cache/decoded/
+*.log
+
+# --- Geçici / ofis kilit dosyaları ---
+~$*.docx
+~$*.xlsx
+~$*.pptx
+*.tmp
+/tmp/
+
+# --- Test / tarayıcı çıktıları ---
+test-results/
+playwright-report/

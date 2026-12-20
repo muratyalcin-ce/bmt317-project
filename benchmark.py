@@ -1,0 +1,344 @@
+"""Deney motoru: tüm sayıları gerçek çalıştırmalardan üretir, results/experiments.json yazar.
+
+Deneyler:
+  A) Ölçeklenebilirlik (sentetik ama gerçekçi RD tabloları):
+     T = 100, 500, 1.000, 5.000, 10.000, 50.000 karo; Greedy / Lagrangian / DP.
+     DP pseudo-polynomial'dir: bellek veya süre sınırına takılırsa dürüstçe
+     "skipped_memory" / "timeout" işaretlenir (uydurma süre yazılmaz).
+  B) Optimalite farkı (gerçek görsel "gece_sokak"): aynı bütçelerde Uniform /
+     Greedy / Lagrangian / DP; WPSNR, PSNR, amaç değeri, bütçe kullanımı ve süre.
+  C) Harici referans: Pillow JPEG kalitesi binary search ile aynı dosya boyutuna
+     eşitlenir; PSNR/SSIM karşılaştırılır (hazır kütüphane yalnızca referans).
+  D) Huffman vs 8-bit sabit kod: aynı sembol akışında kazanılan bit yüzdesi.
+"""
+import io
+import json
+import os
+import platform
+import sys
+import time
+from datetime import datetime, timezone
+
+import numpy as np
+from PIL import Image
+
+import config
+import pipeline_image as pimg
+from allocators import (
+    uniform_bs, greedy, lagrangian, dp_reference, build_hulls, adaptive_dp_unit,
+)
+from analysis import encode_context, symbols_for_selection
+from codec import parse_bmb
+from metrics import psnr, ssim
+
+SYN_SIZES = [100, 500, 1000, 5000, 10000, 50000]
+SYN_UNIT = 64
+SYN_MODES = 8
+SYN_TIME_LIMIT_S = 5.0
+SYN_MEM_LIMIT_MB = 200
+BENCH_BUDGETS_KB = [12, 24, 48, 72, 100, 140, 180]
+TEST_SAMPLE = "gece_sokak"
+
+
+# --------------------------------------------------------------------------
+# Sentetik RD problemi (ölçeklenebilirlik deneyi)
+# --------------------------------------------------------------------------
+def make_synthetic_problem(T, seed=2026, M=SYN_MODES, unit=SYN_UNIT):
+    rng = np.random.default_rng(seed + T)
+    base_units = rng.integers(2, 5, size=T)                 # 2..4 birim taban
+    inc = rng.integers(1, 3, size=(T, M - 1))               # 1..2 birim/adım
+    cost_units = np.concatenate([base_units[:, None], base_units[:, None] + np.cumsum(inc, axis=1)], axis=1)
+    costs = (cost_units * unit).astype(np.int64)
+    w = rng.uniform(0.25, 1.0, size=T)
+    # Yarısı "geç açılan" karo: ilk modlarda küçük kazanç, sonra büyük düşüş.
+    # Bu, açgözlü yöntemin ara basamakları satın almak zorunda kalmasına,
+    # Lagrange'ın ise dışbükey zarfta ara noktayı atlayabilmesine yol açar.
+    gain = rng.uniform(0.6, 1.0, size=(T, M))
+    late = (np.arange(T) % 2 == 0)
+    gain[late, :M // 2] *= 0.30
+    gain[late, M // 2:] *= 1.90
+    cum = np.cumsum(gain, axis=1)
+    qual = cum / cum[:, -1:]
+    noise = 0.985 + 0.03 * rng.random((T, M))
+    D = w[:, None] * 1.0e5 * (1.0 - 0.93 * qual) * noise
+    # bozulma m arttıkça kesin azalsın (küçük gürültüyü düzelt)
+    D = np.minimum.accumulate(D, axis=1)
+    budget_units = int(np.sum(base_units) * 1.30)
+    budget = budget_units * unit
+    return costs, D, budget, {"budget_units": budget_units, "unit_bytes": unit}
+
+
+def _time_median(fn, repeats):
+    ts = []
+    res = None
+    for _ in range(repeats):
+        t0 = time.perf_counter()
+        res = fn()
+        ts.append((time.perf_counter() - t0) * 1000.0)
+    return float(np.median(ts)), float(min(ts)), float(max(ts)), res
+
+
+def run_scalability():
+    print("[benchmark] A) Olceklenebilirlik...")
+    # ısınma turu
+    c0, d0, b0, _ = make_synthetic_problem(100)
+    uniform_bs(c0, d0, b0)
+    greedy(c0, d0, b0, record_steps=False)
+    lagrangian(c0, d0, b0)
+    dp_reference(c0, d0, b0, unit=SYN_UNIT, time_limit=SYN_TIME_LIMIT_S,
+                 memory_limit_mb=SYN_MEM_LIMIT_MB)
+    out = {
+        "sizes": SYN_SIZES, "n_modes": SYN_MODES, "dp_unit_bytes": SYN_UNIT,
+        "dp_time_limit_s": SYN_TIME_LIMIT_S, "dp_memory_limit_mb": SYN_MEM_LIMIT_MB,
+        "seed_rule": "seed = 2026 + T; sentetik maliyet 2..4 birim taban + 1..2 birim/adim; yarisi 'gec acilan' karo olacak sekilde kazanc profili + gurultu",
+        "budget_rule": "butce_birimi = int(sum(taban_birimler) * 1.30)",
+        "repeats": "T<=5000: greedy/lagrangian 3 tekrar (medyan); T>=10000: 2 tekrar; DP: 1 tekrar (sure siniri 5 sn)",
+        "series": {"greedy": [], "lagrangian": [], "dp": []},
+    }
+    for T in SYN_SIZES:
+        costs, dists, budget, meta = make_synthetic_problem(T)
+        rep_gl = 3 if T <= 5000 else 2
+        for name in ("greedy", "lagrangian"):
+            if name == "greedy":
+                fn = lambda: greedy(costs, dists, budget, record_steps=False)
+            else:
+                fn = lambda: lagrangian(costs, dists, budget)
+            med, mn, mx, res = _time_median(fn, rep_gl)
+            entry = {
+                "T": T, "time_ms": round(med, 3), "min_ms": round(mn, 3), "max_ms": round(mx, 3),
+                "repeats": rep_gl, "status": "ok",
+                "total_cost": int(res["total_cost"]), "total_dist": float(res["total_dist"]),
+                "budget": int(budget),
+            }
+            if name == "lagrangian":
+                entry["lambda"] = res.get("lam")
+                entry["iterations"] = res.get("iterations")
+            out["series"][name].append(entry)
+            print("  T=%6d %-10s %9.2f ms  (maliyet %d/%d)" % (T, name, med, res["total_cost"], budget))
+        # DP: bellek/süre sınırları
+        r = dp_reference(costs, dists, budget, unit=SYN_UNIT,
+                         time_limit=SYN_TIME_LIMIT_S, memory_limit_mb=SYN_MEM_LIMIT_MB)
+        entry = {
+            "T": T, "time_ms": round(float(r.get("time_ms", 0.0)), 3),
+            "status": r.get("status"), "unit_bytes": SYN_UNIT,
+            "budget_units": int(r.get("budget_units", 0)),
+            "projected_ops": int(r.get("projected_ops", 0)),
+            "choice_bytes": int(r.get("choice_bytes", 0)),
+            "note": r.get("note"),
+        }
+        if r.get("status") == "ok":
+            entry["total_cost"] = int(r["total_cost"])
+            entry["total_dist"] = float(r["total_dist"])
+            entry["memory_mb"] = round(float(r.get("memory_mb", 0.0)), 2)
+        out["series"]["dp"].append(entry)
+        print("  T=%6d %-10s status=%s time=%s ms projected_ops=%d" %
+              (T, "dp", entry["status"], entry.get("time_ms"), entry["projected_ops"]))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Gerçek görsel üzerinde optimalite farkı
+# --------------------------------------------------------------------------
+def _metrics_from_selection(ctx, sel):
+    idx = np.arange(ctx["n_tiles"])
+    ts = ctx["tile_size"]
+    sse = float(ctx["SSE"][idx, sel].sum())
+    dtotal = float(ctx["D"][idx, sel].sum())
+    mse = sse / (ctx["n_tiles"] * 3.0 * ts * ts)
+    wmse = dtotal / (float(ctx["weights"].sum()) * 3.0 * ts * ts)
+    p = 100.0 if mse <= 1e-12 else float(10.0 * np.log10(65025.0 / mse))
+    wp = 100.0 if wmse <= 1e-12 else float(10.0 * np.log10(65025.0 / wmse))
+    return p, wp, dtotal, sse
+
+
+def run_optimality():
+    print("[benchmark] B) Optimalite farki (gercek gorsel)...")
+    sample = pimg.get_sample(TEST_SAMPLE)
+    ctx = pimg.get_context(TEST_SAMPLE)
+    costs, dists = ctx["bytes"], ctx["D"]
+    header = ctx["header_bytes"]
+    hulls = build_hulls(costs, dists)
+    out = {
+        "sample_id": TEST_SAMPLE, "sample_title": sample["title"],
+        "image_size": [ctx["width"], ctx["height"]], "n_tiles": ctx["n_tiles"],
+        "n_modes": ctx["n_modes"], "header_bytes": header,
+        "budgets_kb": BENCH_BUDGETS_KB,
+        "note": "WPSNR/PSNR ve amac D, RD tablosundan (her (karo,mod) gercek kodlama+decode ile olculdu).",
+        "methods": {m: {"wpsnr": [], "psnr": [], "objective": [], "used_bytes": [],
+                        "budget_pct": [], "time_ms": [], "exceeded": []}
+                    for m in ("uniform", "greedy", "lagrangian", "dp")},
+        "gaps_vs_dp": {m: {"wpsnr_gap_db": [], "objective_gap_pct": []}
+                       for m in ("uniform", "greedy", "lagrangian")},
+    }
+    for b_kb in BENCH_BUDGETS_KB:
+        budget = int(b_kb * 1024)
+        payload = budget - header
+        results = {}
+        t0 = time.perf_counter()
+        results["uniform"] = uniform_bs(costs, dists, payload)
+        results["uniform"]["time_ms"] = (time.perf_counter() - t0) * 1000.0
+        t0 = time.perf_counter()
+        results["greedy"] = greedy(costs, dists, payload, record_steps=False)
+        results["greedy"]["time_ms"] = (time.perf_counter() - t0) * 1000.0
+        t0 = time.perf_counter()
+        results["lagrangian"] = lagrangian(costs, dists, payload, hull_cache=hulls)
+        results["lagrangian"]["time_ms"] = (time.perf_counter() - t0) * 1000.0
+        unit = adaptive_dp_unit(payload)
+        t0 = time.perf_counter()
+        rdp = dp_reference(costs, dists, payload, unit=unit, time_limit=15.0)
+        rdp["time_ms"] = (time.perf_counter() - t0) * 1000.0
+        results["dp"] = rdp
+        dp_ok = rdp.get("status") == "ok" and rdp.get("sel") is not None
+        per = {}
+        for m in ("uniform", "greedy", "lagrangian", "dp"):
+            r = results[m]
+            if r.get("sel") is None:
+                per[m] = None
+                continue
+            sel = np.asarray(r["sel"])
+            p, wp, dtotal, sse = _metrics_from_selection(ctx, sel)
+            used = header + int(r["total_cost"])
+            per[m] = {"wpsnr": wp, "psnr": p, "objective": dtotal, "used_bytes": used,
+                      "budget_pct": 100.0 * used / budget, "time_ms": float(r["time_ms"]),
+                      "exceeded": bool(used > budget)}
+            e = out["methods"][m]
+            e["wpsnr"].append(round(wp, 2))
+            e["psnr"].append(round(p, 2))
+            e["objective"].append(round(dtotal, 1))
+            e["used_bytes"].append(int(used))
+            e["budget_pct"].append(round(100.0 * used / budget, 2))
+            e["time_ms"].append(round(float(r["time_ms"]), 3))
+            e["exceeded"].append(bool(used > budget))
+        if per.get("dp") is not None:
+            for m in ("uniform", "greedy", "lagrangian"):
+                if per.get(m) is None:
+                    out["gaps_vs_dp"][m]["wpsnr_gap_db"].append(None)
+                    out["gaps_vs_dp"][m]["objective_gap_pct"].append(None)
+                else:
+                    out["gaps_vs_dp"][m]["wpsnr_gap_db"].append(round(per["dp"]["wpsnr"] - per[m]["wpsnr"], 3))
+                    out["gaps_vs_dp"][m]["objective_gap_pct"].append(
+                        round(100.0 * (per[m]["objective"] - per["dp"]["objective"]) / per["dp"]["objective"], 3))
+        print("  %3d KB: WPSNR U=%.2f G=%.2f L=%.2f DP=%.2f | kullanim%% U=%.1f G=%.1f L=%.1f DP=%.1f" % (
+            b_kb, per["uniform"]["wpsnr"], per["greedy"]["wpsnr"], per["lagrangian"]["wpsnr"], per["dp"]["wpsnr"],
+            per["uniform"]["budget_pct"], per["greedy"]["budget_pct"], per["lagrangian"]["budget_pct"], per["dp"]["budget_pct"]))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Harici referans: Pillow JPEG (aynı dosya boyutuna binary search ile eşitlenir)
+# --------------------------------------------------------------------------
+def _pillow_jpeg_at_budget(rgb, budget_bytes):
+    lo, hi, best = 1, 95, None
+    best_bytes = None
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        buf = io.BytesIO()
+        Image.fromarray(rgb).save(buf, format="JPEG", quality=mid, optimize=True)
+        data = buf.getvalue()
+        if len(data) <= budget_bytes:
+            best = mid
+            best_bytes = data
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    if best is None:
+        return None
+    img = np.asarray(Image.open(io.BytesIO(best_bytes)).convert("RGB"))
+    return {
+        "quality": int(best), "bytes": int(len(best_bytes)),
+        "psnr": round(float(psnr(rgb, img)), 2),
+        "ssim": round(float(ssim(rgb, img)), 4),
+    }
+
+
+def run_external_reference():
+    print("[benchmark] C) Pillow JPEG harici referansi...")
+    sample = pimg.get_sample(TEST_SAMPLE)
+    ctx = pimg.get_context(TEST_SAMPLE)
+    rgb = pimg.load_rgb(sample)
+    padded = pimg.padded_image(TEST_SAMPLE)
+    costs, dists = ctx["bytes"], ctx["D"]
+    header = ctx["header_bytes"]
+    hulls = build_hulls(costs, dists)
+    budgets = [24, 48, 72, 100, 140, 180]
+    out = {
+        "sample_id": TEST_SAMPLE, "sample_title": sample["title"], "budgets_kb": budgets,
+        "note": "Pillow JPEG kalitesi 1..95 araliginda binary search ile butceye sigdirilir (optimize=True). "
+                "Bizim sonuclar gercek .bmb kodlama + decode ile olculur.",
+        "jpeg_quality": [], "jpeg_bytes": [], "jpeg_psnr": [], "jpeg_ssim": [],
+        "modern_bytes": [], "modern_psnr": [], "modern_ssim": [], "modern_wpsnr": [],
+        "uniform_bytes": [], "uniform_psnr": [], "uniform_ssim": [], "uniform_wpsnr": [],
+    }
+    for b_kb in budgets:
+        budget = int(b_kb * 1024)
+        payload = budget - header
+        j = _pillow_jpeg_at_budget(rgb, budget)
+        out["jpeg_quality"].append(j["quality"] if j else None)
+        out["jpeg_bytes"].append(j["bytes"] if j else None)
+        out["jpeg_psnr"].append(j["psnr"] if j else None)
+        out["jpeg_ssim"].append(j["ssim"] if j else None)
+        r_l = lagrangian(costs, dists, payload, hull_cache=hulls)
+        r_u = uniform_bs(costs, dists, payload)
+        for key, r in (("modern", r_l), ("uniform", r_u)):
+            sel = np.asarray(r["sel"], dtype=np.int64)
+            data, _ = encode_context(ctx, padded, sel)
+            dec, info = parse_bmb(data, return_payloads=True)
+            out[key + "_bytes"].append(int(len(data)))
+            out[key + "_psnr"].append(round(float(psnr(rgb, dec)), 2))
+            out[key + "_ssim"].append(round(float(ssim(rgb, dec)), 4))
+            out[key + "_wpsnr"].append(round(float(pimg.wpsnr(padded, info["padded_rgb"], ctx["weights"], ctx["tile_size"])), 2))
+        print("  %3d KB: JPEG(q=%s) %.2f dB / SSIM %.3f | Modern %.2f dB / %.3f | Uniform %.2f dB / %.3f" % (
+            b_kb, j["quality"] if j else "-", j["psnr"] if j else 0, j["ssim"] if j else 0,
+            out["modern_psnr"][-1], out["modern_ssim"][-1], out["uniform_psnr"][-1], out["uniform_ssim"][-1]))
+    return out
+
+
+def run_huffman_vs_fixed():
+    print("[benchmark] D) Huffman vs sabit kod...")
+    ctx = pimg.get_context(TEST_SAMPLE)
+    padded = pimg.padded_image(TEST_SAMPLE)
+    costs, dists = ctx["bytes"], ctx["D"]
+    header = ctx["header_bytes"]
+    budget = 64 * 1024
+    hulls = build_hulls(costs, dists)
+    r = lagrangian(costs, dists, budget - header, hull_cache=hulls)
+    stats = symbols_for_selection(ctx, padded, np.asarray(r["sel"], dtype=np.int64))
+    stats["budget_kb"] = 64
+    stats["method"] = "lagrangian"
+    stats["header_bytes"] = header
+    stats["huffman_payload_bytes"] = int(r["total_cost"])
+    stats["fixed_payload_bytes"] = int(stats["fixed_bytes"])
+    print("  Huffman payload %d B, 8-bit sabit %d B -> kazanc %.1f%% (%d sembol, %d ek bit)" % (
+        stats["payload_bytes"], stats["fixed_bytes"], stats["huffman_saving_pct"],
+        stats["n_symbols"], stats["amp_bits"]))
+    return stats
+
+
+def main():
+    os.makedirs(config.RESULT_DIR, exist_ok=True)
+    t_all = time.perf_counter()
+    exp = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "conditions": {
+            "python": sys.version.split()[0],
+            "numpy": np.__version__,
+            "pillow": Image.__version__,
+            "platform": platform.platform(),
+            "processor": platform.processor() or platform.machine(),
+            "cpu_count": os.cpu_count(),
+            "project_dir": config.BASE_DIR,
+        },
+        "scalability": run_scalability(),
+        "optimality": run_optimality(),
+        "external_reference": run_external_reference(),
+        "huffman_vs_fixed": run_huffman_vs_fixed(),
+        "total_benchmark_s": round(time.perf_counter() - t_all, 2),
+    }
+    path = os.path.join(config.RESULT_DIR, "experiments.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(exp, f, ensure_ascii=False, indent=2)
+    print("[benchmark] bitti: %s (%.1f sn)" % (path, exp["total_benchmark_s"]))
+
+
+if __name__ == "__main__":
+    main()
