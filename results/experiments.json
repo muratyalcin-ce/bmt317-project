@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T19:38:43+00:00",
+  "generated_at": "2026-12-21T06:53:01+00:00",
   "conditions": {
     "python": "3.14.10",
     "numpy": "2.5.5",
@@ -7,7 +7,7 @@
     "platform": "Linux-7.3.9_1-x86_64-with-glibc2.41",
     "processor": "x86_64",
     "cpu_count": 24,
-    "project_dir": "/home/fb/dev/bmt317/project"
+    "project_dir": "/home/fb/dev/bmt317/bmt317-project"
   },
   "scalability": {
     "sizes": [
@@ -29,9 +29,9 @@
       "greedy": [
         {
           "T": 100,
-          "time_ms": 1.1,
-          "min_ms": 1.098,
-          "max_ms": 1.111,
+          "time_ms": 0.568,
+          "min_ms": 0.568,
+          "max_ms": 0.617,
           "repeats": 3,
           "status": "ok",
           "total_cost": 25536,
@@ -40,9 +40,9 @@
         },
         {
           "T": 500,
-          "time_ms": 5.491,
-          "min_ms": 5.483,
-          "max_ms": 5.646,
+          "time_ms": 2.669,
+          "min_ms": 2.667,
+          "max_ms": 2.908,
           "repeats": 3,
           "status": "ok",
           "total_cost": 122432,
@@ -51,9 +51,9 @@
         },
         {
           "T": 1000,
-          "time_ms": 5.003,
-          "min_ms": 4.996,
-          "max_ms": 5.059,
+          "time_ms": 5.421,
+          "min_ms": 5.322,
+          "max_ms": 5.637,
           "repeats": 3,
           "status": "ok",
           "total_cost": 249024,
@@ -62,9 +62,9 @@
         },
         {
           "T": 5000,
-          "time_ms": 26.193,
-          "min_ms": 26.129,
-          "max_ms": 26.671,
+          "time_ms": 27.122,
+          "min_ms": 26.582,
+          "max_ms": 27.261,
           "repeats": 3,
           "status": "ok",
           "total_cost": 1248576,
@@ -73,9 +73,9 @@
         },
         {
           "T": 10000,
-          "time_ms": 51.434,
-          "min_ms": 51.428,
-          "max_ms": 51.439,
+          "time_ms": 55.811,
+          "min_ms": 55.073,
+          "max_ms": 56.55,
           "repeats": 2,
           "status": "ok",
           "total_cost": 2502400,
@@ -84,9 +84,9 @@
         },
         {
           "T": 50000,
-          "time_ms": 265.658,
-          "min_ms": 261.518,
-          "max_ms": 269.798,
+          "time_ms": 281.618,
+          "min_ms": 274.001,
+          "max_ms": 289.235,
           "repeats": 2,
           "status": "ok",
           "total_cost": 12452992,
@@ -97,9 +97,9 @@
       "lagrangian": [
         {
           "T": 100,
-          "time_ms": 1.811,
-          "min_ms": 1.789,
-          "max_ms": 1.904,
+          "time_ms": 0.979,
+          "min_ms": 0.96,
+          "max_ms": 1.086,
           "repeats": 3,
           "status": "ok",
           "total_cost": 25280,
@@ -110,9 +110,9 @@
         },
         {
           "T": 500,
-          "time_ms": 3.993,
-          "min_ms": 3.6,
-          "max_ms": 6.932,
+          "time_ms": 3.534,
+          "min_ms": 3.503,
+          "max_ms": 3.708,
           "repeats": 3,
           "status": "ok",
           "total_cost": 122432,
@@ -123,9 +123,9 @@
         },
         {
           "T": 1000,
-          "time_ms": 7.005,
-          "min_ms": 6.53,
-          "max_ms": 7.586,
+          "time_ms": 7.537,
+          "min_ms": 7.38,
+          "max_ms": 9.03,
           "repeats": 3,
           "status": "ok",
           "total_cost": 249088,
@@ -136,9 +136,9 @@
         },
         {
           "T": 5000,
-          "time_ms": 32.294,
-          "min_ms": 32.197,
-          "max_ms": 32.308,
+          "time_ms": 35.522,
+          "min_ms": 35.353,
+          "max_ms": 36.669,
           "repeats": 3,
           "status": "ok",
           "total_cost": 1248640,
@@ -149,9 +149,9 @@
         },
         {
           "T": 10000,
-          "time_ms": 71.395,
-          "min_ms": 70.959,
-          "max_ms": 71.832,
+          "time_ms": 78.502,
+          "min_ms": 76.999,
+          "max_ms": 80.006,
           "repeats": 2,
           "status": "ok",
           "total_cost": 2502144,
@@ -162,9 +162,9 @@
         },
         {
           "T": 50000,
-          "time_ms": 341.94,
-          "min_ms": 340.486,
-          "max_ms": 343.393,
+          "time_ms": 349.177,
+          "min_ms": 348.0,
+          "max_ms": 350.355,
           "repeats": 2,
           "status": "ok",
           "total_cost": 12452992,
@@ -177,7 +177,7 @@
       "dp": [
         {
           "T": 100,
-          "time_ms": 5.283,
+          "time_ms": 2.87,
           "status": "ok",
           "unit_bytes": 64,
           "budget_units": 399,
@@ -190,7 +190,7 @@
         },
         {
           "T": 500,
-          "time_ms": 19.944,
+          "time_ms": 19.86,
           "status": "ok",
           "unit_bytes": 64,
           "budget_units": 1913,
@@ -203,7 +203,7 @@
         },
         {
           "T": 1000,
-          "time_ms": 53.916,
+          "time_ms": 58.127,
           "status": "ok",
           "unit_bytes": 64,
           "budget_units": 3892,
@@ -216,7 +216,7 @@
         },
         {
           "T": 5000,
-          "time_ms": 694.588,
+          "time_ms": 750.742,
           "status": "ok",
           "unit_bytes": 64,
           "budget_units": 19510,
@@ -248,7 +248,144 @@
           "note": "Geri izleme tablosu bellek sınırını aşıyor (200 MB)"
         }
       ]
-    }
+    },
+    "comparison": [
+      {
+        "T": 100,
+        "dp_status": "ok",
+        "lagrangian_cost": 25280,
+        "lagrangian_dist": 4792033.384912308,
+        "dp_cost": 25536,
+        "dp_dist": 4760785.300043214,
+        "same_selection_pct": 97.0,
+        "diff_tiles": 3,
+        "lagrangian_gap_pct": 0.65636,
+        "dp_off_hull_tiles": 0
+      },
+      {
+        "T": 500,
+        "dp_status": "ok",
+        "lagrangian_cost": 122432,
+        "lagrangian_dist": 24622087.10237383,
+        "dp_cost": 122432,
+        "dp_dist": 24622087.10237383,
+        "same_selection_pct": 100.0,
+        "diff_tiles": 0,
+        "lagrangian_gap_pct": 0.0,
+        "dp_off_hull_tiles": 0
+      },
+      {
+        "T": 1000,
+        "dp_status": "ok",
+        "lagrangian_cost": 249088,
+        "lagrangian_dist": 48736127.961267725,
+        "dp_cost": 249088,
+        "dp_dist": 48736127.961267725,
+        "same_selection_pct": 100.0,
+        "diff_tiles": 0,
+        "lagrangian_gap_pct": 0.0,
+        "dp_off_hull_tiles": 0
+      },
+      {
+        "T": 5000,
+        "dp_status": "ok",
+        "lagrangian_cost": 1248640,
+        "lagrangian_dist": 249103022.26675463,
+        "dp_cost": 1248640,
+        "dp_dist": 249103022.26675463,
+        "same_selection_pct": 100.0,
+        "diff_tiles": 0,
+        "lagrangian_gap_pct": 0.0,
+        "dp_off_hull_tiles": 0
+      },
+      {
+        "T": 10000,
+        "dp_status": "skipped_memory",
+        "lagrangian_cost": 2502144,
+        "lagrangian_dist": 498889860.0726924
+      },
+      {
+        "T": 50000,
+        "dp_status": "skipped_memory",
+        "lagrangian_cost": 12452992,
+        "lagrangian_dist": 2483658036.13293
+      }
+    ],
+    "interpretation": "Buyuk T'de Lagrangian ile DP'nin ayni secimi bulmasi beklenen bir sonuctur: Lagrangian disbukey zarf uzerinde LP gevsetmesini cozer, DP tam sayili problemi. Karo sayisi arttikca integralite acigi tek bir karonun maliyetiyle sinirli kaldigi icin goreli fark ~O(1/T) kuculur; bu sette T>=500'de LP cozumu integral cikiyor. Buradaki asil fark kalite degil, calisma suresi ve bellek olceklenebilirligidir. Kucuk T'li zor orneklerde (hard_cases) DP'nin Lagrangian'dan belirgin sekilde daha iyi oldugu gorulur.",
+    "hard_cases": [
+      {
+        "name": "zor-1",
+        "T": 16,
+        "seed": 1163,
+        "n_modes": 7,
+        "budget_frac": 0.55,
+        "budget": 2136,
+        "lagrangian_cost": 1900,
+        "dp_cost": 2134,
+        "lagrangian_dist": 120389.13690464752,
+        "dp_dist": 102138.49605100816,
+        "greedy_dist": 155156.6436134755,
+        "lagrangian_gap_pct": 17.869,
+        "greedy_gap_pct": 51.908,
+        "diff_tiles": 2,
+        "dp_off_hull_tiles": 0,
+        "dp_time_ms": 0.96
+      },
+      {
+        "name": "zor-2",
+        "T": 24,
+        "seed": 1241,
+        "n_modes": 7,
+        "budget_frac": 0.55,
+        "budget": 3306,
+        "lagrangian_cost": 3129,
+        "dp_cost": 3304,
+        "lagrangian_dist": 144735.93952744413,
+        "dp_dist": 132351.84571576968,
+        "greedy_dist": 181916.26097825757,
+        "lagrangian_gap_pct": 9.357,
+        "greedy_gap_pct": 37.449,
+        "diff_tiles": 2,
+        "dp_off_hull_tiles": 0,
+        "dp_time_ms": 1.77
+      },
+      {
+        "name": "zor-3",
+        "T": 32,
+        "seed": 1325,
+        "n_modes": 7,
+        "budget_frac": 0.55,
+        "budget": 4475,
+        "lagrangian_cost": 4293,
+        "dp_cost": 4473,
+        "lagrangian_dist": 193531.6491536181,
+        "dp_dist": 180944.56031551724,
+        "greedy_dist": 241303.1833363847,
+        "lagrangian_gap_pct": 6.956,
+        "greedy_gap_pct": 33.358,
+        "diff_tiles": 4,
+        "dp_off_hull_tiles": 0,
+        "dp_time_ms": 2.76
+      },
+      {
+        "name": "zor-4",
+        "T": 48,
+        "seed": 1485,
+        "n_modes": 7,
+        "budget_frac": 0.55,
+        "budget": 6766,
+        "lagrangian_cost": 6601,
+        "dp_cost": 6765,
+        "lagrangian_dist": 281572.6654701368,
+        "dp_dist": 270762.4978487491,
+        "greedy_dist": 367541.4073626042,
+        "lagrangian_gap_pct": 3.992,
+        "greedy_gap_pct": 35.743,
+        "diff_tiles": 2,
+        "dp_off_hull_tiles": 1,
+        "dp_time_ms": 4.67
+      }
+    ]
   },
   "optimality": {
     "sample_id": "gece_sokak",
@@ -269,7 +406,7 @@
       140,
       180
     ],
-    "note": "WPSNR/PSNR ve amac D, RD tablosundan (her (karo,mod) gercek kodlama+decode ile olculdu).",
+    "note": "WPSNR, PSNR ve amaç değeri; her (karo, mod) çiftinin gerçekten kodlanıp çözülmesiyle çıkarılan RD tablosundan hesaplanır. DP burada 1 baytlık birimle, yani gerçek bayt bütçesi üzerinde tam optimal çalışır.",
     "methods": {
       "uniform": {
         "wpsnr": [
@@ -318,13 +455,13 @@
           73.4
         ],
         "time_ms": [
-          0.034,
-          0.011,
-          0.013,
+          0.043,
           0.012,
-          0.011,
-          0.011,
-          0.011
+          0.012,
+          0.012,
+          0.013,
+          0.013,
+          0.017
         ],
         "exceeded": [
           false,
@@ -383,13 +520,13 @@
           99.9
         ],
         "time_ms": [
-          1.042,
-          1.252,
-          1.503,
-          1.668,
-          1.902,
-          2.181,
-          2.322
+          1.102,
+          1.193,
+          1.423,
+          1.65,
+          1.943,
+          2.18,
+          2.343
         ],
         "exceeded": [
           false,
@@ -448,12 +585,12 @@
           99.9
         ],
         "time_ms": [
-          0.716,
-          0.688,
-          0.689,
-          0.703,
-          0.667,
-          0.607,
+          0.719,
+          0.664,
+          0.657,
+          0.658,
+          0.692,
+          0.635,
           0.516
         ],
         "exceeded": [
@@ -470,56 +607,56 @@
         "wpsnr": [
           23.86,
           26.01,
-          29.51,
-          33.22,
-          40.65,
-          47.65,
+          29.52,
+          33.23,
+          40.72,
+          47.66,
           48.74
         ],
         "psnr": [
           25.51,
           27.51,
-          30.73,
-          33.67,
-          40.1,
-          48.64,
-          49.95
+          30.69,
+          33.7,
+          40.15,
+          48.67,
+          49.96
         ],
         "objective": [
           289564123.5,
           176738374.8,
-          78965244.5,
-          33596435.4,
-          6075151.6,
-          1211083.5,
-          942997.7
+          78764044.7,
+          33472466.8,
+          5973756.4,
+          1207504.8,
+          942737.0
         ],
         "used_bytes": [
           12286,
           24576,
-          49067,
-          73641,
-          102213,
-          143042,
-          183799
+          49152,
+          73728,
+          102399,
+          143358,
+          184141
         ],
         "budget_pct": [
           99.98,
           100.0,
-          99.83,
-          99.88,
-          99.82,
-          99.78,
-          99.72
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          99.9
         ],
         "time_ms": [
-          33.819,
-          64.377,
-          62.666,
-          82.359,
-          79.888,
-          77.997,
-          73.469
+          34.448,
+          64.633,
+          112.298,
+          178.574,
+          249.694,
+          331.035,
+          455.629
         ],
         "exceeded": [
           false,
@@ -537,60 +674,60 @@
         "wpsnr_gap_db": [
           1.471,
           3.233,
-          4.211,
-          7.923,
-          10.576,
-          0.438,
-          1.525
+          4.222,
+          7.939,
+          10.649,
+          0.451,
+          1.526
         ],
         "objective_gap_pct": [
           40.315,
           110.533,
-          163.718,
-          519.843,
-          1041.786,
-          10.622,
-          42.07
+          164.391,
+          522.139,
+          1061.166,
+          10.95,
+          42.11
         ]
       },
       "greedy": {
         "wpsnr_gap_db": [
           0.178,
           0.392,
-          0.141,
-          0.382,
-          0.16,
-          0.133,
-          -0.001
+          0.152,
+          0.398,
+          0.234,
+          0.146,
+          0.0
         ],
         "objective_gap_pct": [
           4.181,
           9.438,
-          3.304,
-          9.188,
-          3.765,
-          3.117,
-          -0.028
+          3.568,
+          9.592,
+          5.526,
+          3.422,
+          0.0
         ]
       },
       "lagrangian": {
         "wpsnr_gap_db": [
           0.039,
           0.065,
-          0.055,
-          0.021,
-          0.021,
-          -0.006,
-          -0.001
+          0.066,
+          0.037,
+          0.094,
+          0.006,
+          0.0
         ],
         "objective_gap_pct": [
           0.898,
           1.509,
-          1.283,
-          0.478,
-          0.481,
-          -0.148,
-          -0.028
+          1.542,
+          0.85,
+          2.186,
+          0.148,
+          0.0
         ]
       }
     }
@@ -718,5 +855,5 @@
     "huffman_payload_bytes": 64594,
     "fixed_payload_bytes": 112626
   },
-  "total_benchmark_s": 7.9
+  "total_benchmark_s": 9.36
 }

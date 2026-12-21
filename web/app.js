@@ -8,9 +8,9 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const METHOD_ORDER = ["uniform", "greedy", "lagrangian", "dp"];
-const METHOD_COLORS = { uniform: "#f59e0b", greedy: "#38bdf8", lagrangian: "#a78bfa", dp: "#34d399" };
+const METHOD_COLORS = { uniform: "#b45309", greedy: "#0369a1", lagrangian: "#6d28d9", dp: "#047857" };
 const METHOD_SHORT = { uniform: "Uniform+BS", greedy: "Greedy", lagrangian: "Modern (RDO)", dp: "DP Referans" };
-const RES_COLORS = { 1: "#34d399", 2: "#22d3ee", 4: "#f59e0b", 8: "#fb7185" };
+const RES_COLORS = { 1: "#047857", 2: "#0369a1", 4: "#b45309", 8: "#b91c1c" };
 
 const state = {
   meta: null,
@@ -101,9 +101,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /* Renkler */
 function modeColor(i, n) {
   const t = n <= 1 ? 1 : i / (n - 1);
-  const h = 208 - 198 * t;         // mavi -> turuncu/kırmızı
-  const l = 50 + 7 * t;
-  return `hsl(${h.toFixed(0)}, 84%, ${l.toFixed(0)}%)`;
+  const h = 212 - 198 * t;         // lacivert -> kiremit/kırmızı
+  const l = 42 + 4 * t;
+  return `hsl(${h.toFixed(0)}, 56%, ${l.toFixed(0)}%)`;
 }
 function lerpColor(stops, t) {
   t = clamp(t, 0, 1);
@@ -123,17 +123,17 @@ const qualityColor = t => lerpColor(QUALITY_STOPS, clamp(t, 0, 1));
 
 /* Chart.js varsayılanları + eklentiler */
 if (window.Chart) {
-  Chart.defaults.color = "#9fb4d6";
-  Chart.defaults.borderColor = "rgba(39,58,92,.6)";
-  Chart.defaults.font.family = '"Segoe UI", system-ui, sans-serif';
+  Chart.defaults.color = "#475569";
+  Chart.defaults.borderColor = "rgba(148,163,184,.30)";
+  Chart.defaults.font.family = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
   Chart.defaults.font.size = 11;
   Chart.defaults.responsive = true;
   Chart.defaults.maintainAspectRatio = false;
-  Chart.defaults.plugins.tooltip.backgroundColor = "rgba(9,17,32,.95)";
-  Chart.defaults.plugins.tooltip.borderColor = "#3b5d8f";
+  Chart.defaults.plugins.tooltip.backgroundColor = "#1e293b";
+  Chart.defaults.plugins.tooltip.borderColor = "#64748b";
   Chart.defaults.plugins.tooltip.borderWidth = 1;
-  Chart.defaults.plugins.tooltip.titleColor = "#eaf2ff";
-  Chart.defaults.plugins.tooltip.bodyColor = "#cfe0f9";
+  Chart.defaults.plugins.tooltip.titleColor = "#f8fafc";
+  Chart.defaults.plugins.tooltip.bodyColor = "#e2e8f0";
   Chart.defaults.plugins.legend.labels.boxWidth = 10;
   Chart.defaults.plugins.legend.labels.usePointStyle = true;
   Chart.defaults.plugins.legend.labels.padding = 10;
@@ -150,13 +150,13 @@ if (window.Chart) {
       const { top, bottom, right } = chart.chartArea;
       const c = chart.ctx;
       c.save();
-      c.strokeStyle = "rgba(34,211,238,.85)";
-      c.setLineDash([6, 4]);
-      c.lineWidth = 1.5;
+      c.strokeStyle = "rgba(15,92,140,.85)";
+      c.setLineDash([5, 4]);
+      c.lineWidth = 1.4;
       c.beginPath(); c.moveTo(px, top); c.lineTo(px, bottom); c.stroke();
       c.setLineDash([]);
-      c.fillStyle = "#a5f3fc";
-      c.font = "11px ui-monospace, monospace";
+      c.fillStyle = "#0b456b";
+      c.font = "600 11px 'IBM Plex Mono', monospace";
       const txt = `seçili ${b} KB`;
       const tw = c.measureText(txt).width;
       c.fillText(txt, Math.min(px + 6, right - tw - 4), top + 13);
@@ -179,7 +179,7 @@ if (window.Chart) {
       for (let i = 0; i < n; i++) {
         if (!opts.skip[i]) continue;
         const xc = xs.getPixelForValue(i);
-        c.fillStyle = "rgba(148,163,184,.16)";
+        c.fillStyle = "rgba(100,116,139,.13)";
         c.fillRect(xc - half, top, 2 * half, bottom - top);
       }
       c.restore();
@@ -267,7 +267,7 @@ function syncBudgetControls(sample, kb) {
   sl.max = Math.max(200, sample.max_budget_kb);
   sl.step = 1;
   setBudgetValue(clamp(kb, Number(sl.min), Number(sl.max)));
-  $("#budget-min-note").textContent = `önerilen aralık: ${sample.min_budget_kb}–${sample.max_budget_kb} KB · karo başına ${sample.n_modes} aday mod`;
+  $("#budget-min-note").textContent = `Bu görsel için önerilen aralık ${sample.min_budget_kb}–${sample.max_budget_kb} KB. Her karo için ${sample.n_modes} aday mod var.`;
 }
 function selectSample(id) {
   if (state.loading) return;
@@ -287,7 +287,7 @@ async function solveImage() {
   if (state.loading) return;
   state.loading = true;
   setLoading(true);
-  $("#solve-status").textContent = "RD tablosu taranıyor, 4 yöntem ve gerçek .bmb kodlaması çalışıyor…";
+  $("#solve-status").textContent = "Görüntüyü inceliyoruz: her karo ve mod gerçekten kodlanıyor, ardından dört tahsis yöntemi çalıştırılıp .bmb dosyaları yeniden çözülüyor…";
   try {
     const url = `/api/image?id=${encodeURIComponent(state.sampleId)}&budget_kb=${encodeURIComponent(state.budgetKb)}`;
     const res = await fetchJSON(url);
@@ -304,7 +304,7 @@ async function solveImage() {
     setupAnim();
     renderCharts();
     renderRDPlane();
-    $("#solve-status").textContent = `Hazır · ${res.image.n_tiles} karo × ${res.image.n_modes} mod · gerçek .bmb dosyaları decode edildi ✓`;
+    $("#solve-status").textContent = `Hazır. ${res.image.n_tiles} karo ve ${res.image.n_modes} aday mod tarandı; dört yöntemin .bmb dosyaları üretilip çözüldü.`;
   } catch (err) {
     console.error(err);
     $("#solve-status").textContent = "Hata: " + err.message;
@@ -476,13 +476,13 @@ function renderMethodCards() {
     const badgeClass = m === "uniform" ? "amber" : m === "greedy" ? "sky" : m === "lagrangian" ? "violet" : "green";
     let extra = "";
     if (m === "uniform") {
-      extra = `Tek mod: <b>${esc(e.mode_label)}</b> · ${e.probes} arama probe'ı<br>tüm ${res.image.n_tiles} karo aynı modda`;
+      extra = `Tüm karolar <b>${esc(e.mode_label)}</b> modunda kodlandı. Binary search ${e.probes} adımda karar verdi.`;
     } else if (m === "greedy") {
-      extra = `<b>${e.upgrades}</b> yükseltme adımı (max-heap)<br>oran = ΔD / ΔR · başlangıç: en düşük mod`;
+      extra = `<b>${e.upgrades}</b> yükseltme yapıldı. Her adımda eklenen bayt başına en yüksek kazancı getiren karo seçildi.`;
     } else if (m === "lagrangian") {
-      extra = `λ = <b>${fmtSci(e.lam)}</b> · ${e.iterations} iterasyon · ${e.evals} değerlendirme<br>greedy tamamlama: ${e.completion_steps} adım`;
+      extra = `Bitin gölge fiyatı λ = <b>${fmtSci(e.lam)}</b>. ${e.iterations} iterasyon ve ${e.evals} değerlendirme sonunda karar verildi; greedy tamamlama ${e.completion_steps} adım sürdü.`;
     } else {
-      extra = `Birim <b>${e.unit_bytes} B</b> · ${e.budget_units} bütçe birimi · ${esc(e.status)}<br>geri izleme tablosu ≈ ${fmtNum(e.memory_mb || 0, 2)} MB · ${fmtMs(e.alloc_ms)}`;
+      extra = `Bütçe <b>${e.unit_bytes} B</b>'lik ${e.budget_units} birime bölündü (${esc(e.status)}). Geri izleme tablosu yaklaşık ${fmtNum(e.memory_mb || 0, 2)} MB tuttu; tahsis ${fmtMs(e.alloc_ms)} sürdü.`;
     }
     const pct = Math.min(100, e.budget_pct);
     card.innerHTML = `
@@ -492,18 +492,18 @@ function renderMethodCards() {
       </div>
       <div class="mc-canvas-wrap"><canvas id="mc-canvas-${m}" width="1024" height="768"></canvas></div>
       <div class="mc-metrics">
-        <div class="metric" title="Gerçek .bmb dosya boyutu"><div class="k">Dosya</div><div class="v">${fmtBytes(e.file_bytes)}</div></div>
+        <div class="metric" title="Dosyanın gerçek .bmb boyutu"><div class="k">Dosya</div><div class="v">${fmtBytes(e.file_bytes)}</div></div>
         <div class="metric" title="Dosya boyutunun bütçeye oranı"><div class="k">Bütçe kullanımı</div><div class="v ${e.budget_pct <= 100 ? "good" : "bad"}">%${fmtNum(e.budget_pct, 1)}</div></div>
         <div class="metric"><div class="k">PSNR</div><div class="v">${fmtNum(e.psnr, 2)} dB</div></div>
-        <div class="metric" title="Önem ağırlıklı PSNR"><div class="k">WPSNR</div><div class="v">${fmtNum(e.wpsnr, 2)} dB</div></div>
+        <div class="metric" title="Önem ağırlıklı PSNR (WPSNR)"><div class="k">WPSNR</div><div class="v">${fmtNum(e.wpsnr, 2)} dB</div></div>
         <div class="metric"><div class="k">SSIM</div><div class="v">${fmtNum(e.ssim, 4)}</div></div>
-        <div class="metric" title="Tahsis + kodlama süresi"><div class="k">Süre (tahsis+kodlama)</div><div class="v">${fmtMs(e.time_ms)}</div></div>
+        <div class="metric" title="Tahsis ve kodlama için geçen toplam süre"><div class="k">Süre (tahsis+kodlama)</div><div class="v">${fmtMs(e.time_ms)}</div></div>
       </div>
       <div class="mc-budgetbar"><span style="width:${pct}%;background:${color}"></span></div>
       <div class="mc-extra">${extra}</div>
       <div class="mc-foot">
-        <span>✓ ${fmtInt(e.file_bytes)} B ≤ ${fmtInt(e.budget_bytes)} B · .bmb decode ✓</span>
-        <a href="${e.image_url}" download>PNG indir ↓</a>
+        <span>✓ ${fmtInt(e.file_bytes)} B ≤ ${fmtInt(e.budget_bytes)} B · dosya .bmb olarak kodlanıp çözüldü</span>
+        <a href="${e.image_url}" download>PNG olarak indir ↓</a>
       </div>`;
     box.appendChild(card);
   });
@@ -561,12 +561,12 @@ function updateModeLegend() {
   const res = state.result;
   const el = $("#mode-legend");
   if (!res) { el.innerHTML = ""; return; }
-  let html = `<span class="ml-item"><b>Mod renkleri (maliyete göre artan):</b></span>`;
+  let html = `<span class="ml-item"><b>Mod renkleri (maliyete göre sıralı):</b></span>`;
   res.modes.forEach((md, i) => {
     html += `<span class="ml-item"><span class="swatch" style="background:${modeColor(i, res.modes.length)}"></span>${esc(md.label)}</span>`;
   });
   if (state.viewMode === "quality") {
-    html += `<span class="ml-item" style="margin-left:10px"><b>Kalite haritası:</b> karo MSE (p95'e göre) düşük <span class="swatch" style="background:${qualityColor(0.1)}"></span> → yüksek <span class="swatch" style="background:${qualityColor(0.9)}"></span> (w·SSE/alan)</span>`;
+    html += `<span class="ml-item" style="margin-left:10px"><b>Kalite haritası:</b> karonun ortalama karesel hatası (p95'e göre) düşük <span class="swatch" style="background:${qualityColor(0.1)}"></span> → yüksek <span class="swatch" style="background:${qualityColor(0.9)}"></span> (w·SSE / alan)</span>`;
   } else if (state.viewMode === "resolution") {
     html += `<span class="ml-item" style="margin-left:10px"><b>Etkin çözünürlük:</b>`;
     [[8, "1/8"], [4, "1/4"], [2, "1/2"], [1, "Tam"]].forEach(([d, lab]) => {
@@ -601,7 +601,7 @@ function renderZoom() {
     cv.width = cw; cv.height = ch;
     const ctx = cv.getContext("2d");
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = "#05080f"; ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, cw, ch);
     if (src) ctx.drawImage(src, sel.x, sel.y, sel.w, sel.h, 0, 0, cw, ch);
     if (k !== "original" && res.methods[k]) {
       const e = res.methods[k];
@@ -610,7 +610,7 @@ function renderZoom() {
       lab.textContent = `${Math.round(sel.w)}×${Math.round(sel.h)} px`;
     }
   });
-  $("#zoom-info").textContent = `Seçilen bölge: x=${Math.round(sel.x)}, y=${Math.round(sel.y)}, ${Math.round(sel.w)}×${Math.round(sel.h)} px · ${cw}×${ch} yakınlaştırma (piksel netliğinde) · Orijinalde sürükleyerek değiştirin, tıklayarak RD düzleminde karo seçin.`;
+  $("#zoom-info").textContent = `Seçtiğiniz bölge (x=${Math.round(sel.x)}, y=${Math.round(sel.y)}, ${Math.round(sel.w)}×${Math.round(sel.h)} px) aşağıda ${cw}×${ch} boyutunda büyütüldü. Bölgeyi değiştirmek için orijinal görüntüde yeniden sürükleyin; tek bir karoya tıklarsanız RD düzleminde o karoyu seçersiniz.`;
 }
 
 /* ---------- Greedy animasyonu ---------- */
@@ -706,16 +706,16 @@ function renderAnim() {
   const curFile = a.headerBytes + curPayload;
   const pct = Math.min(100, 100 * curFile / a.budgetBytes);
   $("#anim-progress-fill").style.width = pct.toFixed(2) + "%";
-  $("#anim-progress-text").textContent = `Dosya: ${fmtBytes(curFile)} / ${fmtKb(a.budgetBytes)} (%${fmtNum(pct, 1)}) · adım ${done} / ${steps.length}`;
+  $("#anim-progress-text").textContent = `Dosya ${fmtBytes(curFile)} / ${fmtKb(a.budgetBytes)} (%${fmtNum(pct, 1)}) · ${done}/${steps.length} adım`;
   if (a.idx < 0) {
-    $("#anim-step-info").innerHTML = `Başlangıç: tüm karolar en düşük maliyetli modda.<br>Payload ${fmtBytes(a.baseBytes)} · başlık ${fmtInt(a.headerBytes)} B.<br>“Başlat”a basın; her adımda tek bir karo yükseltilecek.`;
+    $("#anim-step-info").innerHTML = `Başlangıçta bütün karolar en düşük maliyetli modda. Payload ${fmtBytes(a.baseBytes)} bayt, başlık ${fmtInt(a.headerBytes)} bayt. Başlat'a bastığınızda her adımda tek bir karo yükselecek.`;
   } else {
     const st = steps[a.idx];
     const mdFrom = res.modes[st.from_mode], mdTo = res.modes[st.to_mode];
     const r = Math.floor(st.tile / cols), c = st.tile % cols;
-    $("#anim-step-info").innerHTML = `Adım <b>${done}/${steps.length}</b> · Karo <b>#${st.tile}</b> (satır ${r}, sütun ${c})<br>
-      <span style="color:${modeColor(st.from_mode, nm)}">■</span> ${esc(mdFrom.label)} → <span style="color:${modeColor(st.to_mode, nm)}">■</span> ${esc(mdTo.label)}<br>
-      maliyet +<b>${fmtInt(st.delta_bytes)} B</b> · kazanç ${fmtInt(st.gain)} · oran <b>${st.ratio.toExponential(3)}</b>`;
+    $("#anim-step-info").innerHTML = `Adım <b>${done}/${steps.length}</b>: <b>#${st.tile}</b> numaralı karo (satır ${r}, sütun ${c})
+      <span style="color:${modeColor(st.from_mode, nm)}">■</span> ${esc(mdFrom.label)} modundan <span style="color:${modeColor(st.to_mode, nm)}">■</span> ${esc(mdTo.label)} moduna geçti.<br>
+      Maliyet +<b>${fmtInt(st.delta_bytes)} B</b>, kazanç ${fmtInt(st.gain)}, oran <b>${st.ratio.toExponential(3)}</b>.`;
   }
   const remaining = a.budgetBytes - curFile;
   const counts = {};
@@ -827,7 +827,7 @@ function renderCharts() {
     label: md.label,
     data: METHOD_ORDER.map(m => res.methods[m].tile_modes.filter(x => x === mi).length),
     backgroundColor: modeColor(mi, nm),
-    borderColor: "rgba(5,8,15,.6)", borderWidth: 1,
+    borderColor: "rgba(255,255,255,.75)", borderWidth: 1,
   }));
   state.charts.modes = new Chart($("#chart-modes"), {
     type: "bar",
@@ -864,7 +864,7 @@ function renderWaterfallChart() {
   const raw = res.image.width * res.image.height * 3;
   const labels = ["Ham RGB", "Kuantize katsayı (int16)", "8-bit sabit kod", "Huffman payload", ".bmb dosyası"];
   const values = [raw, coeffBytes, st.fixed_bytes, st.payload_bytes, e.file_bytes];
-  const colors = ["#64748b", "#38bdf8", "#f59e0b", "#a78bfa", "#34d399"];
+  const colors = ["#64748b", "#0369a1", "#b45309", "#6d28d9", "#047857"];
   state.charts.waterfall = new Chart($("#chart-waterfall"), {
     type: "bar",
     data: {
@@ -935,8 +935,8 @@ function renderRDPlane() {
     label: "Tüm aday modlar",
     type: "scatter",
     data: pts.map(p => ({ x: p.r, y: yOf(p), p })),
-    backgroundColor: pts.map(p => p.hull ? "rgba(167,139,250,.35)" : "rgba(148,163,184,.45)"),
-    borderColor: pts.map(p => p.hull ? "#a78bfa" : "#94a3b8"),
+    backgroundColor: pts.map(p => p.hull ? "rgba(109,40,217,.22)" : "rgba(100,116,139,.28)"),
+    borderColor: pts.map(p => p.hull ? "#6d28d9" : "#64748b"),
     borderWidth: 1.5,
     pointRadius: pts.map(p => p.hull ? 5 : 3.5),
     pointHoverRadius: 8,
@@ -945,8 +945,8 @@ function renderRDPlane() {
     label: "Alt dışbükey zarf",
     type: "line",
     data: hullPts.map(p => ({ x: p.r, y: yOf(p), p })),
-    borderColor: "#a78bfa", backgroundColor: "transparent",
-    borderWidth: 2.2, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false,
+    borderColor: "#6d28d9", backgroundColor: "transparent",
+    borderWidth: 2, pointRadius: 0, pointHoverRadius: 0, tension: 0, fill: false,
   });
   const yTop = Math.max(1e-6, Math.max(...pts.map(yOf)) * 1.08);
   const maxR = Math.max(...pts.map(p => p.r), 1);
@@ -986,14 +986,14 @@ function renderRDPlane() {
       label: `Teğet: eğim −λ/A = ${slope.toExponential(2)}`,
       type: "line",
       data: [p1, p2],
-      borderColor: "#fbbf24", backgroundColor: "transparent",
-      borderWidth: 1.8, borderDash: [7, 5], pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0,
+      borderColor: "#b45309", backgroundColor: "transparent",
+      borderWidth: 1.7, borderDash: [6, 4], pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0,
     });
     datasets.push({
       label: "Modern seçimi (λ noktası)",
       type: "scatter",
       data: [{ x: sel.r, y: y0, p: sel }],
-      backgroundColor: "transparent", borderColor: "#fbbf24", borderWidth: 2.5,
+      backgroundColor: "transparent", borderColor: "#b45309", borderWidth: 2.3,
       pointRadius: 8, pointHoverRadius: 9, pointStyle: "circle",
     });
   }
@@ -1022,7 +1022,7 @@ function renderRDPlane() {
             label: ctx => {
               const p = ctx.raw && ctx.raw.p;
               if (!p) return "";
-              return [`R = ${fmtInt(p.r)} B`, `ağırlıklı MSE = ${fmtNum(ctx.parsed.y, 1)}`, `D = ${fmtInt(p.d)}`, p.hull ? "zarf üzerinde ✓" : "zarf dışı (domine/üstte)"];
+              return [`R = ${fmtInt(p.r)} B`, `ağırlıklı MSE = ${fmtNum(ctx.parsed.y, 1)}`, `D = ${fmtInt(p.d)}`, p.hull ? "zarf üzerinde kaldığı için aday" : "zarfın dışında kaldığı için seçilmiyor"];
             },
           },
         },
@@ -1093,7 +1093,7 @@ async function loadVideoBudget(b) {
   pauseVideo();
   $$("#video-budget-buttons .preset-btn").forEach(btn => btn.classList.toggle("active", Number(btn.dataset.kb) === Number(b)));
   const status = $("#video-status");
-  status.textContent = "Video sonuçları yükleniyor…";
+  status.textContent = "Video sonuçları hazırlanıyor…";
   try {
     let data = state.video.loaded[b];
     if (!data) {
@@ -1107,7 +1107,7 @@ async function loadVideoBudget(b) {
     $("#video-seek").max = frames - 1;
     $("#video-seek").value = 0;
     const kbps = Math.round(data.budget.bytes * 8 / 1000 / data.video.duration_s);
-    status.textContent = `Hazır · ${fmtBytes(data.budget.bytes)} (≈ ${kbps} kbps × ${data.video.duration_s} sn) · skip ${data.skip.count} kare · .bmv akışları decode edildi ✓`;
+    status.textContent = `Hazır. ${fmtBytes(data.budget.bytes)} bütçeyle (yaklaşık ${kbps} kbps × ${data.video.duration_s} sn) ${data.skip.count} kare atlandı ve .bmv akışları çözüldü.`;
     renderVideo();
   } catch (err) {
     console.error(err);
@@ -1141,8 +1141,8 @@ function renderVideo() {
   const mu = d.methods.uniform, mm = d.methods.lagrangian;
   $("#vbadge-uniform").textContent = `${fmtBytes(mu.file_bytes)} · PSNR ${fmtNum(mu.psnr_mean, 2)}`;
   $("#vbadge-modern").textContent = `${fmtBytes(mm.file_bytes)} · PSNR ${fmtNum(mm.psnr_mean, 2)}`;
-  $("#video-meta-line").textContent = `${d.video.duration_s} sn · ${d.video.fps} fps · ${d.video.n_frames} kare · ${d.video.width}×${d.video.height} px · ${d.video.rows}×${d.video.cols} = ${d.video.n_tiles} karo · skip eşiği: ortalama fark < ${d.skip.threshold}`;
-  $("#video-budget-formula").textContent = `Bütçe ${fmtBytes(d.budget.bytes)} = global başlık ${fmtInt(d.budget.global_header_bytes)} B + skip işaretleri ${fmtInt(d.budget.skip_overhead_bytes)} B + normal kare başlıkları ${fmtInt(d.budget.normal_header_bytes)} B + karo payload bütçesi ${fmtInt(d.budget.payload_budget_bytes)} B (minimum payload ${fmtInt(d.budget.payload_min_bytes)} B)`;
+  $("#video-meta-line").textContent = `${d.video.duration_s} saniyelik klipte ${d.video.fps} fps hızında ${d.video.n_frames} kare var. Görüntü ${d.video.width}×${d.video.height} px ve ${d.video.rows}×${d.video.cols} = ${d.video.n_tiles} karodan oluşuyor; ortalama farkı ${d.skip.threshold} değerinin altında kalan kareler atlanıyor.`;
+  $("#video-budget-formula").textContent = `Toplam bütçe ${fmtBytes(d.budget.bytes)}. Bunun ${fmtInt(d.budget.global_header_bytes)} baytı global başlığa, ${fmtInt(d.budget.skip_overhead_bytes)} baytı atlanan kare işaretlerine, ${fmtInt(d.budget.normal_header_bytes)} baytı normal kare başlıklarına gidiyor; karolara ${fmtInt(d.budget.payload_budget_bytes)} bayt kalıyor (en az ${fmtInt(d.budget.payload_min_bytes)} bayt gerekiyor).`;
   // Özet kartları
   const sumHtml = [["Uniform baseline", mu, "amber"], ["Modern: Lagrangian RDO", mm, "violet"]].map(([title, e, cls]) => `
     <div class="vsum-card">
@@ -1195,13 +1195,13 @@ function updateVideoFrameUI() {
   const { mu, mm } = videoFrameMetrics(d, idx);
   const skip = mu.skip;
   const origUrl = `/cache/video/frames/original/f_${String(idx).padStart(2, "0")}.jpg`;
-  $("#video-frame-psnr").textContent = `Kare ${idx} · ${skip ? "SKIP (önceki karenin kopyası, 1 bayt)" : "Normal kare"} · Uniform: ${fmtBytes(mu.bytes)}, PSNR ${fmtNum(mu.psnr, 2)} dB · Modern: ${fmtBytes(mm.bytes)}, PSNR ${fmtNum(mm.psnr, 2)} dB`;
+  $("#video-frame-psnr").textContent = `Kare ${idx}: ${skip ? "önceki kareyle aynı olduğu için atlandı ve yalnızca 1 bayt harcandı" : "normal kare olarak kodlandı"}. Uniform ${fmtBytes(mu.bytes)} ile ${fmtNum(mu.psnr, 2)} dB, Modern ${fmtBytes(mm.bytes)} ile ${fmtNum(mm.psnr, 2)} dB.`;
   const cell = (title, url, info) => `<div class="vf-cell"><img src="${url}" alt="${esc(title)}"><div class="vf-label"><span>${title}</span><span>${info}</span></div></div>`;
   $("#video-frame-images").innerHTML =
     cell(`Orijinal · kare ${idx}`, origUrl, skip ? "SKIP" : "—") +
     cell(`Uniform baseline`, mu.image_url, skip ? "SKIP · 1 B" : `${fmtInt(mu.bytes)} B · ${fmtNum(mu.psnr, 2)} dB`) +
     cell(`Modern (RDO)`, mm.image_url, skip ? "SKIP · 1 B" : `${fmtInt(mm.bytes)} B · ${fmtNum(mm.psnr, 2)} dB`);
-  $("#map-frame-label").textContent = `Seçili kare: ${idx}${skip ? " (skip)" : ""}`;
+  $("#map-frame-label").textContent = `İncelenen kare: ${idx}${skip ? " (atlandı)" : ""}`;
 }
 const MAP_GEOM = { width: 900, height: 350, x0: 66, y0: 28, x1: 888, y1: 316 };
 function drawModeMapCanvas(cv, d, methodKey) {
@@ -1210,12 +1210,12 @@ function drawModeMapCanvas(cv, d, methodKey) {
   const cw = (g.x1 - g.x0) / N, ch = (g.y1 - g.y0) / T;
   const ctx = cv.getContext("2d");
   ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.fillStyle = "#060b15"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = "#f8fafc"; ctx.fillRect(0, 0, cv.width, cv.height);
   const frames = d.methods[methodKey].frames;
   // skip sütunları
   frames.forEach((fr, f) => {
     if (!fr.skip) return;
-    ctx.fillStyle = "rgba(100,116,139,.30)";
+    ctx.fillStyle = "rgba(100,116,139,.20)";
     ctx.fillRect(g.x0 + f * cw, g.y0, cw, g.y1 - g.y0);
   });
   // hücreler
@@ -1228,35 +1228,35 @@ function drawModeMapCanvas(cv, d, methodKey) {
     }
   });
   // ızgara / ayırıcılar
-  ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(15,23,42,.08)"; ctx.lineWidth = 1;
   ctx.beginPath();
   for (let t = 0; t <= T; t++) { const y = g.y0 + t * ch; ctx.moveTo(g.x0, y); ctx.lineTo(g.x1, y); }
   ctx.stroke();
-  ctx.strokeStyle = "rgba(255,255,255,.32)";
+  ctx.strokeStyle = "rgba(15,23,42,.24)";
   ctx.beginPath();
   for (let r = 0; r <= 5; r++) { const y = g.y0 + r * 8 * ch; ctx.moveTo(g.x0, y); ctx.lineTo(g.x1, y); }
   ctx.stroke();
   // etiketler
-  ctx.fillStyle = "#8ea1bf"; ctx.font = "10px ui-monospace, monospace"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#475569"; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   for (let f = 0; f < N; f += 5) ctx.fillText(String(f), g.x0 + (f + 0.5) * cw, g.y0 - 9);
   ctx.fillText(String(N - 1), g.x1 - cw * 0.5, g.y0 - 9);
   ctx.textAlign = "right";
   for (let r = 0; r < 5; r++) ctx.fillText(`karo ${r * 8}–${r * 8 + 7}`, g.x0 - 6, g.y0 + (r * 8 + 4) * ch);
   // skip etiketi
-  ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center";
+  ctx.fillStyle = "#475569"; ctx.textAlign = "center";
   // skip bölgeleri (ardışık bloklar)
   let f = 0;
   while (f < N) {
     if (!frames[f].skip) { f++; continue; }
     let f2 = f; while (f2 + 1 < N && frames[f2 + 1].skip) f2++;
     const xm = g.x0 + (f + f2 + 1) * cw / 2;
-    ctx.save(); ctx.translate(xm, g.y1 + 14); ctx.fillStyle = "#94a3b8"; ctx.font = "9px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText(`skip ${f}-${f2}`, 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(xm, g.y1 + 14); ctx.fillStyle = "#64748b"; ctx.font = "9px 'IBM Plex Mono', monospace"; ctx.textAlign = "center"; ctx.fillText(`skip ${f}-${f2}`, 0, 0); ctx.restore();
     f = f2 + 1;
   }
   // seçili kare
   const si = state.video.frameIdx;
-  ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#0f4c75"; ctx.lineWidth = 2.2;
   ctx.strokeRect(g.x0 + si * cw, g.y0, cw, g.y1 - g.y0);
 }
 function drawVideoMaps() {
@@ -1314,8 +1314,8 @@ function setupVideoEvents() {
       const cols = d.video.cols;
       const r = Math.floor(cell.t / cols), c = cell.t % cols;
       let txt;
-      if (fr.skip) txt = `Kare ${cell.f} · SKIP\nÖnceki karenin kopyası · 1 bayt\n${METHOD_SHORT[methodKey]}`;
-      else txt = `Kare ${cell.f} · karo #${cell.t} (satır ${r}, sütun ${c})\nMod: ${d.modes[fr.modes[cell.t]].label}\n${METHOD_SHORT[methodKey]} · kare ${fmtInt(fr.bytes)} B · PSNR ${fmtNum(fr.psnr, 2)} dB`;
+      if (fr.skip) txt = `Kare ${cell.f} · atlandı\nBu kare önceki kareyle aynı olduğu için yalnızca 1 baytlık işaret taşıyor.\n${METHOD_SHORT[methodKey]}`;
+      else txt = `Kare ${cell.f}, karo #${cell.t} (satır ${r}, sütun ${c})\nMod: ${d.modes[fr.modes[cell.t]].label}\n${METHOD_SHORT[methodKey]}: kare ${fmtInt(fr.bytes)} bayt, PSNR ${fmtNum(fr.psnr, 2)} dB`;
       tip.textContent = txt;
       tip.classList.remove("hidden");
       const tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -1367,8 +1367,8 @@ function renderVideoCharts() {
     data: {
       labels,
       datasets: [
-        { label: "Uniform", data: fu.map(f => f.bytes), backgroundColor: "rgba(245,158,11,.78)", borderRadius: 2, categoryPercentage: .82, barPercentage: .9 },
-        { label: "Modern (RDO)", data: fm.map(f => f.bytes), backgroundColor: "rgba(167,139,250,.82)", borderRadius: 2, categoryPercentage: .82, barPercentage: .9 },
+        { label: "Uniform", data: fu.map(f => f.bytes), backgroundColor: "rgba(180,83,9,.80)", borderRadius: 2, categoryPercentage: .82, barPercentage: .9 },
+        { label: "Modern (RDO)", data: fm.map(f => f.bytes), backgroundColor: "rgba(109,40,217,.80)", borderRadius: 2, categoryPercentage: .82, barPercentage: .9 },
       ],
     },
     options: {
@@ -1404,7 +1404,7 @@ function renderVideoCharts() {
     data: {
       labels,
       datasets: [
-        { type: "bar", label: "Önem skoru (yumuşatılmış)", data: d.temporal.smooth_score, backgroundColor: "rgba(34,211,238,.45)", borderRadius: 2, yAxisID: "y", order: 2 },
+        { type: "bar", label: "Önem skoru (yumuşatılmış)", data: d.temporal.smooth_score, backgroundColor: "rgba(14,116,144,.36)", borderRadius: 2, yAxisID: "y", order: 2 },
         { type: "line", label: "Modern kare bütçesi (KB)", data: budgetUsed, borderColor: METHOD_COLORS.lagrangian, backgroundColor: METHOD_COLORS.lagrangian, borderWidth: 2, pointRadius: 1.8, tension: .15, yAxisID: "y1", order: 1 },
       ],
     },
@@ -1434,7 +1434,7 @@ async function ensureExperiments() {
     renderExperiments();
   } catch (err) {
     console.error(err);
-    $("#exp-loading").textContent = "Deney sonuçları yüklenemedi: " + err.message + " — önce `python3 benchmark.py` çalıştırın.";
+    $("#exp-loading").textContent = "Deney sonuçları yüklenemedi: " + err.message + " Önce `python3 benchmark.py` komutunu çalıştırmanız gerekiyor.";
   } finally {
     state.expLoading = false;
   }
@@ -1458,7 +1458,7 @@ function renderExperiments() {
   ];
   $("#exp-conditions").innerHTML = condItems.map(([k, v]) =>
     `<div class="cond-item"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("");
-  $("#exp-total-time").textContent = "Tüm metrikler koddan hesaplanır; süreler ısınma turu + tekrarların medyanıdır. Ayrıntılar için benchmark.py ve README.md.";
+  $("#exp-total-time").textContent = "Bütün metrikler koddan hesaplanıyor. Süreler kısa bir ısınma turundan sonra alınan tekrarların medyanı; ayrıntılı koşullar için benchmark.py ve README.md dosyalarına bakabilirsiniz.";
 
   renderScalability(exp.scalability);
   renderOptimality(exp.optimality);
@@ -1479,8 +1479,8 @@ function renderScalability(sc) {
     { label: "Greedy", data: g.map(e => ({ x: e.T, y: e.time_ms })), borderColor: METHOD_COLORS.greedy, backgroundColor: METHOD_COLORS.greedy, showLine: true, pointRadius: 4, borderWidth: 2, tension: .15 },
     { label: "Lagrangian RDO", data: l.map(e => ({ x: e.T, y: e.time_ms })), borderColor: METHOD_COLORS.lagrangian, backgroundColor: METHOD_COLORS.lagrangian, showLine: true, pointRadius: 4, borderWidth: 2, tension: .15 },
     { label: "DP (tamamlanan)", data: dp.filter(e => e.status === "ok").map(e => ({ x: e.T, y: e.time_ms })), borderColor: METHOD_COLORS.dp, backgroundColor: METHOD_COLORS.dp, showLine: true, pointRadius: 6, pointStyle: "rectRot", borderWidth: 2, tension: 0 },
-    mkRef("referans ~T", T => T, "rgba(148,163,184,.55)"),
-    mkRef("referans ~T log T", T => T * Math.log2(T), "rgba(244,114,182,.6)"),
+    mkRef("referans ~T", T => T, "rgba(100,116,139,.65)"),
+    mkRef("referans ~T log T", T => T * Math.log2(T), "rgba(180,83,9,.55)"),
   ];
   if (state.expCharts.scalability) state.expCharts.scalability.destroy();
   const allTimes = [];
@@ -1525,17 +1525,36 @@ function renderScalability(sc) {
     if (e.status === "timeout") return `<span class="badge red">zaman aşımı</span>`;
     return `<span class="badge red">${esc(e.status)}</span>`;
   };
-  let html = `<thead><tr><th>T</th><th>Greedy (ms)</th><th>Lagrangian (ms)</th><th>DP durum</th><th>DP süre (ms)</th><th>B<sub>u</sub></th><th>Tahmini işlem</th><th>DP bellek</th></tr></thead><tbody>`;
+  const comp = sc.comparison || [];
+  let html = `<thead><tr><th>T</th><th>Greedy (ms)</th><th>Lagrangian (ms)</th><th>DP durum</th><th>DP süre (ms)</th><th>B<sub>u</sub></th><th>Tahmini işlem</th><th>DP bellek</th><th>L – DP</th></tr></thead><tbody>`;
   sizes.forEach((T, i) => {
     const gi = g[i], li = l[i], di = dp[i];
+    const ci = comp[i] || {};
+    let cmp = "—";
+    if (ci.dp_status === "ok") {
+      if (ci.diff_tiles === 0) cmp = `<span class="badge green">aynı seçim</span>`;
+      else cmp = `${ci.diff_tiles}/${fmtInt(T)} karo · %${fmtNum(ci.lagrangian_gap_pct, 2)}`;
+    }
     html += `<tr><td>${fmtInt(T)}</td><td>${fmtNum(gi.time_ms, 2)}</td><td>${fmtNum(li.time_ms, 2)}</td>
       <td>${statusBadge(di)}</td><td>${di.status === "ok" ? fmtNum(di.time_ms, 1) : "—"}</td>
       <td>${fmtInt(di.budget_units)}</td><td>${fmtInt(di.projected_ops)}</td>
-      <td>${di.status === "ok" ? fmtNum(di.memory_mb, 1) + " MB" : "—"}</td></tr>`;
+      <td>${di.status === "ok" ? fmtNum(di.memory_mb, 1) + " MB" : "—"}</td><td>${cmp}</td></tr>`;
   });
   html += `</tbody>`;
   $("#scalability-table").innerHTML = html;
-  $("#scalability-note").innerHTML = `<b>Koşullar:</b> ${esc(sc.seed_rule)} · ${esc(sc.budget_rule)} · DP birimi ${sc.dp_unit_bytes} B, süre sınırı ${sc.dp_time_limit_s} sn, bellek sınırı ${sc.dp_memory_limit_mb} MB. Tekrarlar: ${esc(sc.repeats)}. DP bellek sınırına takılan noktalarda dürüstçe süre uydurulmaz; teorik işlem sayısı (T·B<sub>u</sub>·L) raporlanır.`;
+  $("#scalability-note").innerHTML = `Deneyde her karonun maliyeti 2–4 birimlik bir tabandan başlayıp adım adım artıyor; bozulma profili ise karoların yarısında kazançların daha sonra açılacağı şekilde kurgulandı (rastgelelik için seed = 2026 + T kullanıldı). Toplam bütçe, taban maliyetlerin toplamının 1.30 katı olarak belirlendi. DP ${sc.dp_unit_bytes} baytlık birimlerle çalıştı; süre sınırı ${sc.dp_time_limit_s} saniye, bellek sınırı ${sc.dp_memory_limit_mb} MB. T ≤ 5.000 için Greedy ve Lagrangian'da 3 tekrarın, daha büyük boyutlarda 2 tekrarın medyanı alındı; DP tek seferde ölçüldü. Bellek sınırına takılan noktalarda süre uydurmadık; yalnızca teorik işlem sayısını (T·B<sub>u</sub>·L) raporluyoruz. Büyük T'de Lagrangian ile DP'nin aynı seçimi bulması beklenen bir sonuç: Lagrangian dışbükey zarf üzerinde LP gevşetmesini, DP ise tam sayılı problemi çözüyor. Karo sayısı arttıkça integralite açığı tek bir karonun maliyetiyle sınırlı kaldığı için göreli fark ~O(1/T) kadar küçülüyor; bu sette T ≥ 500'de LP çözümü integral çıkıyor. Yani bu ölçekte asıl fark kalitede değil, süre ve bellekte.`;
+  const hc = sc.hard_cases || [];
+  if (hc.length) {
+    let hh = `<div class="hard-title">Küçük ama zor örnekler: DP ile Lagrangian arasındaki fark burada belirginleşiyor</div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Örnek</th><th>T</th><th>Bütçe</th><th>Greedy – DP</th><th>Lagrangian – DP</th><th>Farklı seçim</th><th>DP zarf dışı</th></tr></thead><tbody>`;
+    hc.forEach(c => {
+      hh += `<tr><td>${esc(c.name)}</td><td>${c.T}</td><td>${fmtInt(c.budget)} B</td><td>%${fmtNum(c.greedy_gap_pct, 2)}</td><td>%${fmtNum(c.lagrangian_gap_pct, 2)}</td><td>${c.diff_tiles}/${c.T} karo</td><td>${c.dp_off_hull_tiles}/${c.T}</td></tr>`;
+    });
+    hh += `</tbody></table></div><div class="hard-note">Bu örneklerde maliyet adımları kaba, bazı ara modlar dışbükey zarfın dışında ve bütçe sıkı; DP 1 baytlık birimle tam optimal çalıştı. Lagrangian yalnızca zarf noktalarını kullanabildiği ve artan bütçeyi zarf üzerinde tamamlayabildiği için burada gözle görülür bir fark oluştu. Sütunlardaki yüzdeler, ilgili yöntemin DP referansına göre amaç değerinde ne kadar kötü olduğunu gösteriyor.</div>`;
+    $("#hard-cases").innerHTML = hh;
+  } else {
+    $("#hard-cases").innerHTML = "";
+  }
 }
 function renderOptimality(opt) {
   const methods = opt.methods;
@@ -1567,7 +1586,7 @@ function renderOptimality(opt) {
   });
   html += `</tbody>`;
   $("#optimality-table").innerHTML = html;
-  $("#optimality-desc").textContent = `${opt.sample_title} (${opt.image_size[0]}×${opt.image_size[1]}, ${opt.n_tiles} karo, ${opt.n_modes} mod, başlık ${opt.header_bytes} B). ${opt.note}`;
+  $("#optimality-desc").textContent = `${opt.sample_title} görseli (${opt.image_size[0]}×${opt.image_size[1]}, ${opt.n_tiles} karo, ${opt.n_modes} mod, başlık ${opt.header_bytes} B) üzerinde ölçüldü. Buradaki WPSNR, PSNR ve amaç değeri, her karo ve modun gerçekten kodlanıp çözülmesiyle çıkarılan RD tablosundan hesaplandı.`;
   const gaps = opt.gaps_vs_dp;
   if (state.expCharts.gap) state.expCharts.gap.destroy();
   state.expCharts.gap = new Chart($("#chart-gap"), {
@@ -1575,8 +1594,8 @@ function renderOptimality(opt) {
     data: {
       labels: budgets.map(b => b + " KB"),
       datasets: [
-        { label: "Greedy amaç açığı (%)", data: gaps.greedy.objective_gap_pct, backgroundColor: "rgba(56,189,248,.78)", borderRadius: 5 },
-        { label: "Lagrangian amaç açığı (%)", data: gaps.lagrangian.objective_gap_pct, backgroundColor: "rgba(167,139,250,.82)", borderRadius: 5 },
+        { label: "Greedy amaç açığı (%)", data: gaps.greedy.objective_gap_pct, backgroundColor: "rgba(3,105,161,.78)", borderRadius: 5 },
+        { label: "Lagrangian amaç açığı (%)", data: gaps.lagrangian.objective_gap_pct, backgroundColor: "rgba(109,40,217,.80)", borderRadius: 5 },
       ],
     },
     options: {
@@ -1600,7 +1619,7 @@ function renderOptimality(opt) {
 }
 function renderExternal(ext) {
   const ds = [
-    { label: "Pillow JPEG (referans)", data: ext.jpeg_psnr, borderColor: "#f472b6", backgroundColor: "#f472b6", tension: .2, pointRadius: 4, borderWidth: 2 },
+    { label: "Pillow JPEG (referans)", data: ext.jpeg_psnr, borderColor: "#be185d", backgroundColor: "#be185d", tension: .2, pointRadius: 4, borderWidth: 2 },
     { label: "Modern (Lagrangian RDO)", data: ext.modern_psnr, borderColor: METHOD_COLORS.lagrangian, backgroundColor: METHOD_COLORS.lagrangian, tension: .2, pointRadius: 4, borderWidth: 2 },
     { label: "Uniform + BS", data: ext.uniform_psnr, borderColor: METHOD_COLORS.uniform, backgroundColor: METHOD_COLORS.uniform, tension: .2, pointRadius: 3, borderWidth: 2 },
   ];
@@ -1629,15 +1648,15 @@ function renderExternal(ext) {
   });
   html += `</tbody>`;
   $("#external-table").innerHTML = html;
-  $("#external-note").textContent = ext.note + " Düşük bütçelerde Pillow JPEG (4:2:0 kroma alt örnekleme + optimize edilmiş standart kuantizasyon tabloları) bizden daha iyi olabilir; bu dürüst bir referanstır. Bizim avantajımız içerik-duyarlı karo tahsisi ve açıklanabilir mekanizmadır. Yüksek bütçede Modern yöntem JPEG'e yaklaşır/geçer.";
+  $("#external-note").textContent = "Pillow JPEG'in kalitesini 1 ile 95 arasında binary search ile değiştirerek dosyayı verilen bütçeye sığdırdık ve sonucu gerçek .bmb dosyalarımızla karşılaştırdık. Düşük bütçelerde 4:2:0 kroma alt örnekleme ve optimize edilmiş standart tablolar sayesinde JPEG bizden daha iyi olabiliyor; bu dürüst bir referans. Bizim avantajımız içerik-duyarlı karo tahsisi ve her adımı açıklanabilir bir mekanizma olması. Bütçe yükseldikçe Modern yöntem JPEG'e yaklaşıyor ve bazı noktalarda öne geçiyor.";
 }
 function renderHuffman(h) {
   const card = $("#huffman-card");
   card.innerHTML = `
     <div class="huff-big"><div class="num">${fmtBytes(h.huffman_payload_bytes)}</div><div class="lbl">Huffman payload (64 KB bütçe, Modern seçim)</div></div>
-    <div class="huff-big"><div class="num" style="color:#fcd34d">${fmtBytes(h.fixed_bytes)}</div><div class="lbl">8-bit sabit kodla aynı sembol akışı</div></div>
+    <div class="huff-big"><div class="num" style="color:#9a4a05">${fmtBytes(h.fixed_bytes)}</div><div class="lbl">8-bit sabit kodla aynı sembol akışı</div></div>
     <div class="huff-big"><div class="num">%${fmtNum(h.huffman_saving_pct, 1)}</div><div class="lbl">Huffman kazancı (bit düzeyinde, byte hizalamasız)</div></div>
-    <div class="huff-big"><div class="num" style="color:#c4b5fd">${fmtInt(h.n_symbols)}</div><div class="lbl">sembol + ${fmtInt(h.amp_bits)} ek bit (DC/AC genlik)</div></div>`;
+    <div class="huff-big"><div class="num" style="color:#553199">${fmtInt(h.n_symbols)}</div><div class="lbl">sembol + ${fmtInt(h.amp_bits)} ek bit (DC/AC genlik)</div></div>`;
 }
 
 /* =====================================================================

@@ -26,6 +26,7 @@ import config
 import pipeline_image as pimg
 from allocators import (
     uniform_bs, greedy, lagrangian, dp_reference, build_hulls, adaptive_dp_unit,
+    lower_convex_hull,
 )
 from analysis import encode_context, symbols_for_selection
 from codec import parse_bmb
@@ -38,6 +39,16 @@ SYN_TIME_LIMIT_S = 5.0
 SYN_MEM_LIMIT_MB = 200
 BENCH_BUDGETS_KB = [12, 24, 48, 72, 100, 140, 180]
 TEST_SAMPLE = "gece_sokak"
+
+# Küçük ama "zor" sentetik örnekler: kaba maliyet adımları, dışbükey olmayan
+# kazanç profilleri ve sıkı bütçe. Burada Lagrangian ile DP arasındaki
+# integralite açığı büyük T'ye göre çok daha belirgindir.
+HARD_CASES = [
+    {"name": "zor-1", "T": 16, "seed": 1163, "budget_frac": 0.55},
+    {"name": "zor-2", "T": 24, "seed": 1241, "budget_frac": 0.55},
+    {"name": "zor-3", "T": 32, "seed": 1325, "budget_frac": 0.55},
+    {"name": "zor-4", "T": 48, "seed": 1485, "budget_frac": 0.55},
+]
 
 
 # --------------------------------------------------------------------------
@@ -68,6 +79,68 @@ def make_synthetic_problem(T, seed=2026, M=SYN_MODES, unit=SYN_UNIT):
     return costs, D, budget, {"budget_units": budget_units, "unit_bytes": unit}
 
 
+def make_hard_problem(T, seed, M=7, budget_frac=0.55):
+    """Küçük T'de integralite açığını görünür kılan zor sentetik örnek.
+
+    Kaba maliyet adımları + bazı karolarda dışbükey olmayan (zarf dışında
+    kalan) ara modlar. DP 1 baytlık birimle tam optimal çalışır.
+    """
+    rng = np.random.default_rng(seed)
+    base = rng.integers(20, 50, T)
+    inc = rng.integers(5, 60, (T, M - 1))
+    costs = np.concatenate(
+        [base[:, None], base[:, None] + np.cumsum(inc, axis=1)], axis=1).astype(np.int64)
+    D = np.zeros((T, M), dtype=np.float64)
+    for t in range(T):
+        A = rng.uniform(8000, 25000)
+        steps = rng.uniform(0.2, 1.0, M - 1)
+        if t % 3 == 0:
+            steps[M // 2:] *= 2.2
+            steps[:M // 2] *= 0.25
+        if t % 5 == 0:
+            steps[M // 3] = 0.05
+        cum = np.concatenate([[0.0], np.cumsum(steps)])
+        cum = cum / cum[-1]
+        D[t] = A * (1.0 - 0.90 * cum) * (0.99 + 0.02 * rng.random(M))
+        D[t] = np.minimum.accumulate(D[t])
+    extra_total = int(np.sum(costs[:, -1] - costs[:, 0]))
+    budget = int(costs[:, 0].sum() + budget_frac * extra_total)
+    return costs, D, budget
+
+
+def run_hard_cases():
+    cases = []
+    for spec in HARD_CASES:
+        T, seed = spec["T"], spec["seed"]
+        costs, dists, budget = make_hard_problem(T, seed, budget_frac=spec["budget_frac"])
+        rl = lagrangian(costs, dists, budget)
+        rg = greedy(costs, dists, budget, record_steps=False)
+        t0 = time.perf_counter()
+        rd = dp_reference(costs, dists, budget, unit=1, time_limit=10.0, memory_limit_mb=300)
+        dp_ms = (time.perf_counter() - t0) * 1000.0
+        if rd.get("status") != "ok":
+            continue
+        hulls = build_hulls(costs, dists)
+        off = sum(1 for t in range(T) if int(rd["sel"][t]) not in set(hulls[t][0]))
+        diff = int(np.sum(rl["sel"] != rd["sel"]))
+        gap_l = 100.0 * (rl["total_dist"] - rd["total_dist"]) / rd["total_dist"]
+        gap_g = 100.0 * (rg["total_dist"] - rd["total_dist"]) / rd["total_dist"]
+        case = {
+            "name": spec["name"], "T": T, "seed": seed, "n_modes": int(costs.shape[1]),
+            "budget_frac": spec["budget_frac"], "budget": int(budget),
+            "lagrangian_cost": int(rl["total_cost"]), "dp_cost": int(rd["total_cost"]),
+            "lagrangian_dist": float(rl["total_dist"]), "dp_dist": float(rd["total_dist"]),
+            "greedy_dist": float(rg["total_dist"]),
+            "lagrangian_gap_pct": round(float(gap_l), 3),
+            "greedy_gap_pct": round(float(gap_g), 3),
+            "diff_tiles": diff, "dp_off_hull_tiles": int(off), "dp_time_ms": round(dp_ms, 2),
+        }
+        cases.append(case)
+        print("  %s: T=%d, L-DP fark=%%%.2f, Greedy-DP fark=%%%.2f, farkli karo=%d/%d, DP zarf disi=%d" %
+              (spec["name"], T, gap_l, gap_g, diff, T, off))
+    return cases
+
+
 def _time_median(fn, repeats):
     ts = []
     res = None
@@ -94,16 +167,26 @@ def run_scalability():
         "budget_rule": "butce_birimi = int(sum(taban_birimler) * 1.30)",
         "repeats": "T<=5000: greedy/lagrangian 3 tekrar (medyan); T>=10000: 2 tekrar; DP: 1 tekrar (sure siniri 5 sn)",
         "series": {"greedy": [], "lagrangian": [], "dp": []},
+        "comparison": [],
+        "interpretation": ("Buyuk T'de Lagrangian ile DP'nin ayni secimi bulmasi beklenen bir sonuctur: "
+                           "Lagrangian disbukey zarf uzerinde LP gevsetmesini cozer, DP tam sayili problemi. "
+                           "Karo sayisi arttikca integralite acigi tek bir karonun maliyetiyle sinirli kaldigi icin "
+                           "goreli fark ~O(1/T) kuculur; bu sette T>=500'de LP cozumu integral cikiyor. "
+                           "Buradaki asil fark kalite degil, calisma suresi ve bellek olceklenebilirligidir. "
+                           "Kucuk T'li zor orneklerde (hard_cases) DP'nin Lagrangian'dan belirgin sekilde daha iyi oldugu gorulur."),
     }
     for T in SYN_SIZES:
         costs, dists, budget, meta = make_synthetic_problem(T)
         rep_gl = 3 if T <= 5000 else 2
+        lag_res = None
         for name in ("greedy", "lagrangian"):
             if name == "greedy":
                 fn = lambda: greedy(costs, dists, budget, record_steps=False)
             else:
                 fn = lambda: lagrangian(costs, dists, budget)
             med, mn, mx, res = _time_median(fn, rep_gl)
+            if name == "lagrangian":
+                lag_res = res
             entry = {
                 "T": T, "time_ms": round(med, 3), "min_ms": round(mn, 3), "max_ms": round(mx, 3),
                 "repeats": rep_gl, "status": "ok",
@@ -126,13 +209,30 @@ def run_scalability():
             "choice_bytes": int(r.get("choice_bytes", 0)),
             "note": r.get("note"),
         }
+        comp = {"T": T, "dp_status": r.get("status"), "lagrangian_cost": int(lag_res["total_cost"]),
+                "lagrangian_dist": float(lag_res["total_dist"])}
         if r.get("status") == "ok":
             entry["total_cost"] = int(r["total_cost"])
             entry["total_dist"] = float(r["total_dist"])
             entry["memory_mb"] = round(float(r.get("memory_mb", 0.0)), 2)
+            same_pct = float(np.mean(lag_res["sel"] == r["sel"]) * 100.0)
+            diff_tiles = int(np.sum(lag_res["sel"] != r["sel"]))
+            gap = 100.0 * (lag_res["total_dist"] - r["total_dist"]) / r["total_dist"] if r["total_dist"] > 0 else 0.0
+            hulls = build_hulls(costs, dists)
+            off = sum(1 for t in range(T) if int(r["sel"][t]) not in set(hulls[t][0]))
+            comp.update({
+                "dp_cost": int(r["total_cost"]), "dp_dist": float(r["total_dist"]),
+                "same_selection_pct": round(same_pct, 2), "diff_tiles": diff_tiles,
+                "lagrangian_gap_pct": round(float(gap), 5),
+                "dp_off_hull_tiles": int(off),
+            })
         out["series"]["dp"].append(entry)
-        print("  T=%6d %-10s status=%s time=%s ms projected_ops=%d" %
-              (T, "dp", entry["status"], entry.get("time_ms"), entry["projected_ops"]))
+        out["comparison"].append(comp)
+        print("  T=%6d %-10s status=%s time=%s ms projected_ops=%d | L-DP fark%%=%s farkli_karo=%s" %
+              (T, "dp", entry["status"], entry.get("time_ms"), entry["projected_ops"],
+               comp.get("lagrangian_gap_pct", "-"), comp.get("diff_tiles", "-")))
+    print("[benchmark] A2) Zor kucuk ornekler (L vs DP)...")
+    out["hard_cases"] = run_hard_cases()
     return out
 
 
@@ -163,7 +263,7 @@ def run_optimality():
         "image_size": [ctx["width"], ctx["height"]], "n_tiles": ctx["n_tiles"],
         "n_modes": ctx["n_modes"], "header_bytes": header,
         "budgets_kb": BENCH_BUDGETS_KB,
-        "note": "WPSNR/PSNR ve amac D, RD tablosundan (her (karo,mod) gercek kodlama+decode ile olculdu).",
+        "note": "WPSNR, PSNR ve amaç değeri; her (karo, mod) çiftinin gerçekten kodlanıp çözülmesiyle çıkarılan RD tablosundan hesaplanır. DP burada 1 baytlık birimle, yani gerçek bayt bütçesi üzerinde tam optimal çalışır.",
         "methods": {m: {"wpsnr": [], "psnr": [], "objective": [], "used_bytes": [],
                         "budget_pct": [], "time_ms": [], "exceeded": []}
                     for m in ("uniform", "greedy", "lagrangian", "dp")},

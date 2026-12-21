@@ -74,7 +74,7 @@ python3 tools/make_pipeline_figure.py                      # mimari diyagramı y
 6. **Deneyler sekmesi**: ölçeklenebilirlik grafiği (DP 10.000 karoda bellek sınırına takılır; Greedy/Lagrangian 50.000’de <0.4 sn), DP’ye göre optimalite farkı, Pillow JPEG referansı, Huffman kazancı %42.7.
 7. **Algoritmalar sekmesi**: mimari, karmaşıklık tablosu, tasarım gerekçeleri, gerçek dünya eşlemesi, sınırlamalar.
 
-Örnek görseller: alacakaranlık şehir, portre, fiyort manzarası, kod/ekran görüntüsü, çilek dokusu (5 örnek). Her biri `assets/samples/` altındadır.
+Örnek görseller: alacakaranlık şehir, portre, fiyort manzarası, e-kitap sayfası ve çilek dokusu (5 örnek). Her biri `assets/samples/` altındadır.
 
 ---
 
@@ -142,7 +142,7 @@ Bütçe `B = round(kbps × 1000 / 8 × süre)` bayt; başlık payı düşülür.
 | **Uniform + Binary Search** | Arama | `O(T log L)` | `O(1)` ek | Tüm karolara aynı mod; toplamı bütçeye sığan en yüksek modu binary search ile bulur. Baseline. |
 | **Greedy Artımlı** | Açgözlü + max-heap | `O(T·L·log T)` | `O(T·L)` | En düşük moddan başlar; `ΔD/ΔR` oranı en yüksek yükseltmeyi yapar, bütçe yetmeyince durur. |
 | **Lagrangian RDO** | Dışbükey zarf + λ | `~O(T·L·K)` | `O(T·L)` | Her karo için alt dışbükey zarf (stack); `min D + λR` seçimi; bütçeyi aşmayan en küçük λ binary search; kalan bütçeye zarf üzerinde küçük greedy tamamlama. |
-| **DP Referans** | Dinamik Programlama (Multiple-Choice Knapsack) | `O(T·B_u·L)` pseudo-poly | `O(T·B_u)` | Bütçe `u` baytlık birimlere bölünür (maliyetler yukarı yuvarlanır); `dp[t][b] = min_m(dp[t−1][b−c] + D)`; geri izleme. |
+| **DP Referans** | Dinamik Programlama (Multiple-Choice Knapsack) | `O(T·B_u·L)` pseudo-poly | `O(T·B_u)` | Bütçe `u` baytlık birimlere bölünür (maliyetler yukarı yuvarlanır); `dp[t][b] = min_m(dp[t−1][b−c] + D)`; geri izleme. Gerçek görselde `u = 1 B` (≈220 KB'a kadar tam optimal; daha büyük bütçede `u = ceil(B_pay / 220000)`), sentetikte 64 B. |
 
 **Bütçe garantisi:** Her yöntem yalnızca `sum R_i(seçilen) ≤ B_pay` olan çözüm döndürür; dosya = başlık + karo payload’ları olduğundan üretilen `.bmb` her zaman `≤ B` bayttır (test edilir).
 
@@ -173,29 +173,39 @@ Bütçe `B = round(kbps × 1000 / 8 × süre)` bayt; başlık payı düşülür.
 Ayrıntılı ve güncel sayılar `results/experiments.json` içindedir; dashboard **Deneyler** sekmesi bunu okur. Aşağıdaki özet bu dosyadan alınmıştır (makine: x86_64 Linux, 24 çekirdek, Python 3.14.10, NumPy 2.5.5).
 
 ### A) Ölçeklenebilirlik (sentetik RD tabloları, 8 mod, DP birimi 64 B)
-| T (karo) | Greedy (ms) | Lagrangian (ms) | DP durum | DP süre (ms) | DP tahmini işlem |
-|---:|---:|---:|---|---:|---:|
-| 100 | 1.11 | 1.80 | ok | 5.19 | 320.000 |
-| 500 | 5.50 | 4.22 | ok | 19.37 | 7.656.000 |
-| 1.000 | 5.12 | 6.82 | ok | 51.84 | 31.144.000 |
-| 5.000 | 26.66 | 33.97 | ok | 735.56 | 780.440.000 |
-| 10.000 | 53.86 | 74.50 | bellek sınırı (200 MB) | — | 3.128.080.000 |
-| 50.000 | 285.28 | 364.12 | bellek sınırı (200 MB) | — | 77.831.600.000 |
+| T (karo) | Greedy (ms) | Lagrangian (ms) | DP durum | DP süre (ms) | DP tahmini işlem | L – DP |
+|---:|---:|---:|---|---:|---:|---|
+| 100 | 0.57 | 0.98 | ok | 2.87 | 320.000 | 3/100 karo · %0.66 |
+| 500 | 2.67 | 3.53 | ok | 19.86 | 7.656.000 | aynı seçim |
+| 1.000 | 5.42 | 7.54 | ok | 58.13 | 31.144.000 | aynı seçim |
+| 5.000 | 27.12 | 35.52 | ok | 750.74 | 780.440.000 | aynı seçim |
+| 10.000 | 55.81 | 78.50 | bellek sınırı (200 MB) | — | 3.128.080.000 | — |
+| 50.000 | 281.62 | 349.18 | bellek sınırı (200 MB) | — | 77.831.600.000 | — |
 
-Greedy ve Lagrangian ~`T log T` / `T` ölçeklenirken DP’nin geri izleme tablosu `T·B_u` ile büyür; 10.000 karoda 200 MB sınırı aşılır. **Modern yöntemin gerekliliğinin deneysel kanıtı budur.**
+Greedy ve Lagrangian ~`T log T` / `T` ölçeklenirken DP'nin geri izleme tablosu `T·B_u` ile büyür; 10.000 karoda 200 MB sınırı aşılır. **Modern yöntemin gerekliliğinin deneysel kanıtı budur.** Büyük T'de Lagrangian ile DP'nin aynı seçimi bulması beklenen bir sonuçtur: Lagrangian dışbükey zarf üzerinde LP gevşetmesini, DP ise tam sayılı problemi çözer; T arttıkça integralite açığı ~`O(1/T)` küçülür ve bu sette T ≥ 500'de LP çözümü integral çıkar. Bu ölçekte asıl fark kalitede değil, süre ve bellektedir.
 
-### B) Optimalite farkı — “Gece Şehri” (1024×768, 192 karo, 9 mod, başlık 609 B)
+**Zor küçük örnekler** (kaba maliyet adımları, dışbükey olmayan ara modlar, sıkı bütçe; DP 1 B birimle tam optimal):
+| Örnek | T | Bütçe (B) | Greedy – DP (%) | Lagrangian – DP (%) | Farklı seçim | DP'nin zarf dışı seçimi |
+|---|---:|---:|---:|---:|---:|---:|
+| zor-1 | 16 | 2.136 | 51.91 | 17.87 | 2/16 | 0/16 |
+| zor-2 | 24 | 3.306 | 37.45 | 9.36 | 2/24 | 0/24 |
+| zor-3 | 32 | 4.475 | 33.36 | 6.96 | 4/32 | 0/32 |
+| zor-4 | 48 | 6.766 | 35.74 | 3.99 | 2/48 | 1/48 |
+
+Bu örneklerde Lagrangian yalnızca zarf noktalarını kullanabildiği için DP'nin %3.99–17.87 gerisinde kalıyor; Greedy ise %33–52 daha kötü. `zor-4`'te DP'nin zarf dışı bir modu bütçeyi tam doldurmak için seçmesi, iki yöntemin farklı arama uzaylarına baktığını gösterir.
+
+### B) Optimalite farkı — “Gece Şehri” (1024×768, 192 karo, 9 mod, başlık 609 B; DP 1 B birimle tam optimal)
 | Bütçe | Uniform WPSNR | Greedy | Lagrangian | DP | Uniform kullanım | Greedy | Lagrangian | DP |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 12 KB | 22.39 | 23.69 | 23.83 | 23.86 | 65.6% | 99.1% | 98.5% | 100.0% |
 | 24 KB | 22.78 | 25.62 | 25.94 | 26.01 | 50.4% | 98.7% | 98.3% | 100.0% |
-| 48 KB | 25.30 | 29.37 | 29.45 | 29.51 | 77.8% | 100.0% | 98.9% | 99.8% |
-| 72 KB | 25.30 | 32.84 | 33.20 | 33.22 | 51.9% | 99.8% | 99.7% | 99.9% |
-| 100 KB | 30.07 | 40.49 | 40.63 | 40.65 | 73.4% | 100.0% | 99.8% | 99.8% |
-| 140 KB | 47.21 | 47.52 | 47.66 | 47.65 | 94.4% | 99.8% | 99.9% | 99.8% |
-| 180 KB | 47.21 | 48.74 | 48.74 | 48.74 | 73.4% | 99.9% | 99.9% | 99.7% |
+| 48 KB | 25.30 | 29.37 | 29.45 | 29.52 | 77.8% | 100.0% | 98.9% | 100.0% |
+| 72 KB | 25.30 | 32.84 | 33.20 | 33.23 | 51.9% | 99.8% | 99.7% | 100.0% |
+| 100 KB | 30.07 | 40.49 | 40.63 | 40.72 | 73.4% | 100.0% | 99.8% | 100.0% |
+| 140 KB | 47.21 | 47.52 | 47.66 | 47.66 | 94.4% | 99.8% | 99.9% | 100.0% |
+| 180 KB | 47.21 | 48.74 | 48.74 | 48.74 | 73.4% | 99.9% | 99.9% | 99.9% |
 
-Lagrangian, DP’ye WPSNR’de en fazla ~0.07 dB uzak (amaç değerinde %0.5–1.5); Greedy %3–9 daha kötü; Uniform 1.5–10.6 dB geride kalır ve bütçeyi tam kullanamaz.
+Lagrangian, DP'ye WPSNR'de en fazla 0.094 dB, amaç değerinde %2.19 uzak; 140 ve 180 KB'de ikisi aynı WPSNR'ye ulaşıyor. Greedy amaç değerinde %0–9.59 daha kötü; Uniform 0.45–10.65 dB geride kalıyor ve bütçenin yalnızca %50–94'ünü kullanabiliyor. Seçimler 24–100 KB arasında 4–19 karoda farklı (192 karonun %90–98'i aynı); bu beklenen bir sonuç, çünkü iki yöntem de aynı dışbükey zarf noktalarını aday görüyor ve fark bütçe sınırındaki birkaç karodan geliyor. Aradaki farkı net görmek için yukarıdaki zor örnekler daha açıklayıcı.
 
 ### C) Harici referans: Pillow JPEG (aynı dosya boyutuna binary search)
 | Bütçe | JPEG q | JPEG PSNR / SSIM | Modern PSNR / SSIM | Uniform PSNR |
@@ -235,7 +245,7 @@ Dürüst sonuç: Olgun Pillow JPEG (4:2:0 + optimize edilmiş standart tablolar)
 
 **Core algoritmalar bize ait:** 2B DCT matrisi, JPEG kuantizasyon ölçekleme, zigzag, DC/AC RLE, kanonik Huffman ağacı + kodlama/çözme, `.bmb`/`.bmv` kapsayıcı, önem haritası, alt dışbükey zarf, λ binary search, greedy heap tahsisi, DP knapsack, PSNR/SSIM/WPSNR.
 
-**Varlık lisansları:** `gece_sokak` (Picsum #1067), `portre` (#1025), `manzara` (#1015), `doku` (#1080) — Unsplash lisansı; `metin` yerel ekran görüntüsünden 1024×768’e ölçeklendi; `clip.mp4` `gece_sokak` görselinden pan/zoom ile üretildi. Ayrıntılar `config.py` içindedir.
+**Varlık lisansları:** `gece_sokak` (Picsum #1067), `portre` (#1025), `manzara` (#1015), `metin` — e-kitap sayfası (#367), `doku` (#1080) — Unsplash lisansı; `clip.mp4` `gece_sokak` görselinden pan/zoom ile üretildi. Ayrıntılar `config.py` içindedir.
 
 ---
 

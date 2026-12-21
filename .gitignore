@@ -33,6 +33,9 @@ cache/decoded/
 *.log
 
 # --- Geçici / ofis kilit dosyaları ---
+# Rapor ve sunum çıktıları yerelde tutulur (Word/PDF çıktıları git'e girmez)
+*.docx
+docs/SUNUM.md
 ~$*.docx
 ~$*.xlsx
 ~$*.pptx

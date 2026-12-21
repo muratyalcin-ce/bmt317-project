@@ -25,9 +25,14 @@ import numpy as np
 INF = 1e300
 
 
-def adaptive_dp_unit(payload_budget, max_units=40000):
-    """Gerçek görsel DP'si için birim boyutu: durum sayısını sınırlar,
-    böylece yuvarlama kaybı küçük kalır (B_u <= max_units)."""
+def adaptive_dp_unit(payload_budget, max_units=220000):
+    """Gerçek görsel DP'si için birim boyutu.
+
+    Varsayılan üst sınır 220.000 durumdur: ~220 KB'a kadar payload bütçesinde
+    birim 1 bayt kalır, yani DP gerçek bayt bütçesi üzerinde tam optimal
+    çalışır. Daha büyük bütçelerde birim yükselir; böylece bellek ve süre
+    sınırlı kalır. Sentetik ölçeklenebilirlik deneyi birimi açıkça 64 B verir.
+    """
     return max(1, int(math.ceil(max(1, payload_budget) / float(max_units))))
 
 

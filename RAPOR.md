@@ -12,7 +12,7 @@
 
 Kayıtlı bir görsel veya videonun kısıtlı bir bant genişliğinde (ör. 64 kbps) iletileceğini varsayıyoruz. Toplam bit bütçesi `B = bant genişliği × süre / 8` ile sabittir. Geliştirdiğimiz motor görüntüyü 64×64 karolara böler, içerik önemini (gradyan, varyans, merkez önceliği) ölçer, her karo için çözünürlük × kalite modlarından oluşan bir aday merdiveni kurar ve her `(karo, mod)` çiftini **gerçekten kodlayarak** `(R_i(m), D_i(m))` rate-distortion (RD) tablosunu üretir. Aynı alt problemi — karo başına bit tahsisi — dört farklı algoritmayla çözer: **Uniform + Binary Search** (arama), **Greedy artımlı tahsis** (açgözlü, max-heap), **Lagrangian RDO** (alt dışbükey zarf + λ, modern optimizasyon) ve referans olarak **Multiple-Choice Knapsack DP** (dinamik programlama). Tahsis sonucu kendi yazdığımız mini-JPEG codec ile gerçek `.bmb` dosyasına dönüştürülür, kendi decoder'ımızla geri açılır; PSNR, SSIM, WPSNR ve gerçek dosya boyutu ölçülür. Video modunda aynı mekanizma zamansal önem ağırlıklı bütçe paylaşımı ve skip tespiti ile 4 saniyelik klipte gösterilir.
 
-Sonuçlar: Görsel modda aynı bütçede Modern (Lagrangian RDO) yöntem Uniform'a göre 1.5–10.6 dB daha yüksek WPSNR üretir ve bütçenin %98–100'ünü kullanır (Uniform mod sıçramaları yüzünden %50–94'te kalır). Lagrangian, DP referansına WPSNR'de en fazla ~0.07 dB uzaktır. Sentetik ölçeklenebilirlik deneyinde 50.000 karoda Greedy 285 ms, Lagrangian 364 ms iken DP 10.000 karoda 200 MB geri izleme tablosu sınırına takılır. Huffman kodlama aynı sembol akışında 8-bit sabit koda göre %42.7 kazanç sağlar.
+Sonuçlar: Görsel modda aynı bütçede Modern (Lagrangian RDO) yöntem Uniform'a göre 0.5–10.6 dB daha yüksek WPSNR üretir ve bütçenin %98–100'ünü kullanır (Uniform mod sıçramaları yüzünden %50–94'te kalır). Lagrangian, 1 baytlık birimle tam optimal çalışan DP referansına WPSNR'de en fazla 0.09 dB (amaç değerinde %2.19) uzaktır; bazı bütçelerde ikisi aynı sonuca ulaşır. Sentetik ölçeklenebilirlik deneyinde 50.000 karoda Greedy 282 ms, Lagrangian 349 ms iken DP 10.000 karoda 200 MB geri izleme tablosu sınırına takılır. Huffman kodlama aynı sembol akışında 8-bit sabit koda göre %42.7 kazanç sağlar.
 
 > **Anahtar kelimeler:** bit bütçesi optimizasyonu, rate-distortion optimizasyonu (RDO), Lagrange çarpanı, dışbükey zarf, açgözlü tahsis, dinamik programlama, Huffman kodlama, mini-JPEG codec, içerik-duyarlı sıkıştırma.
 
@@ -51,7 +51,7 @@ Ortak problem: `min Σ D_i(m_i)` öyle ki `Σ R_i(m_i) ≤ B_pay`.
 1. **Uniform + Binary Search (Arama):** Tek mod `m`; `Σ R_i(m)` mod sırasına göre monotondur (modlar toplam maliyete göre sıralı) → binary search. Zaman `O(T log L)`, ek bellek `O(1)`.
 2. **Greedy (Açgözlü):** Her karo en ucuz modda başlar; her karo için maliyeti artan, bozulması azalan aday zinciri kurulur. Max-heap `(D_cur − D_next) / (R_next − R_cur)` oranı en yüksek yükseltmeyi verir; bütçe yetmezse durur. Her karo en fazla `L − 1` kez yükseltilir → `O(T · L · log T)`, bellek `O(T · L)`.
 3. **Lagrangian RDO (Dışbükey Zarf + λ):** Her karo için `(R, D)` noktalarından domine olmayanlar seçilir, ardından eğimlerin kesin arttığı alt dışbükey zarf stack ile kurulur (`O(L log L)` karo başına). Verilen `λ ≥ 0` için her karo bağımsız `D_i(m) + λ · R_i(m)` ifadesini minimize eder; toplam maliyet λ arttıkça azalır. `λ = 0` bütçeye sığıyorsa en yüksek kalite seçilir; değilse λ üzerinde binary search ile bütçeyi aşmayan en küçük λ bulunur (40–55 iterasyon). Kalan bütçe, zarf üzerindeki sonraki noktalardan oranı en yüksek olanlarla küçük bir greedy tamamlama ile kullanılır. Zaman `O(T · L + K · T · L_h) ≈ O(T · L · K)`, bellek `O(T · L)`.
-4. **DP Referans (Multiple-Choice Knapsack):** Bütçe `u` baytlık birimlere bölünür (`B_u = floor(B_pay / u)`), maliyetler yukarı yuvarlanır `c = ceil(R / u)`. `dp[t][b] = min_m (dp[t−1][b − c_{t,m}] + D_{t,m})`; `choice[t][b]` ile geri izleme yapılır. Zaman `O(T · B_u · L)` pseudo-polynomial, bellek `O(T · B_u)`. Gerçek görselde `u = max(1, ceil(B_pay / 40000))` uyarlanır (64 KB'de 2 B). Sentetik deneyde sabit 64 B kullanılır.
+4. **DP Referans (Multiple-Choice Knapsack):** Bütçe `u` baytlık birimlere bölünür (`B_u = floor(B_pay / u)`), maliyetler yukarı yuvarlanır `c = ceil(R / u)`. `dp[t][b] = min_m (dp[t−1][b − c_{t,m}] + D_{t,m})`; `choice[t][b]` ile geri izleme yapılır. Zaman `O(T · B_u · L)` pseudo-polynomial, bellek `O(T · B_u)`. Gerçek görselde ve optimalite deneyinde `u = 1 B` kullanılır; yaklaşık 220 KB'a kadar tüm bütçelerde DP gerçek bayt bütçesi üzerinde tam optimal çalışır (daha büyük bütçelerde `u = ceil(B_pay / 220000)`). Sentetik ölçeklenebilirlik deneyinde sabit 64 B, zor küçük örneklerde 1 B kullanılır.
 
 **Bütçe garantisi:** Tüm yöntemler yalnızca `Σ R_i ≤ B_pay` olan seçim döndürür; dosya boyutu `başlık + Σ R_i` olduğundan `.bmb ≤ B` kanıtlanır. DP'de yukarı yuvarlama muhafazakârdır: `Σ R_i ≤ Σ c_i · u ≤ B_u · u ≤ B_pay`.
 
@@ -108,7 +108,7 @@ Ek doğrulamalar: 1024×768 görselde dört yöntemin `.bmb` dosyası decode edi
 | Gece Şehri (`gece_sokak.jpg`) | Görsel | 1024×768 | Picsum Photos #1067 (Unsplash lisansı) | Ana test görseli (benchmark, demo, video kaynağı) |
 | Portre (`portre.jpg`) | Görsel | 1024×768 | Picsum Photos #1025 (Unsplash lisansı) | Demo çeşitliliği |
 | Manzara — Fiyort (`manzara.jpg`) | Görsel | 1024×768 | Picsum Photos #1015 (Unsplash lisansı) | Demo çeşitliliği |
-| Ekran Görüntüsü / Metin (`metin.jpg`) | Görsel | 1024×768 | Yerel ekran görüntüsünden 1024×768'e ölçeklendi | Demo çeşitliliği (keskin yazı kenarları) |
+| E-kitap Sayfası (`metin.jpg`) | Görsel | 1024×768 | Picsum Photos #367 (Unsplash lisansı) | Demo çeşitliliği (keskin yazı kenarları ve yumuşak doku) |
 | Dokulu Sahne (`doku.jpg`) | Görsel | 1024×768 | Picsum Photos #1080 (Unsplash lisansı) | Demo çeşitliliği (yüksek frekanslı doku) |
 | Gece Şehri pan klibi (`clip.mp4`) | Video | 512×288, 10 fps, 40 kare, 4 sn | `gece_sokak.jpg` üzerinden pan/zoom ile üretildi | Video modu demo ve testleri |
 | Sentetik RD problemleri | Sayısal | T ∈ {100, 1.000, 5.000, 10.000, 50.000} ve 500; 8 mod | `benchmark.py`, seed = 2026 + T | Ölçeklenebilirlik deneyi |
@@ -129,7 +129,7 @@ Ek doğrulamalar: 1024×768 görselde dört yöntemin `.bmb` dosyası decode edi
 | Greedy artımlı tahsis | `O(T · L · log T)` | `O(T · L)` | Heap boyutu ≤ T; her karo ≤ L − 1 yükseltme |
 | Zarf kurma (Lagrangian ön işlem) | `O(T · L log L)` | `O(T · L)` | Karo başına sıralama + stack |
 | Lagrangian RDO | `O(K · T · L_h + T · L log L)` ≈ `O(T · L · K)` | `O(T · L)` | K ≈ 40–55 λ iterasyonu; L_h ≤ L zarf noktası |
-| DP Referans | `O(T · B_u · L)` pseudo-poly | `O(T · B_u)` | `B_u = B_pay / u`; gerçek görselde `B_u ≤ 40.000` |
+| DP Referans | `O(T · B_u · L)` pseudo-poly | `O(T · B_u)` | `B_u = B_pay / u`; gerçek görselde `u = 1 B` (≈220 KB'a kadar tam optimal) |
 | PSNR / SSIM / WPSNR | `O(P)` / `O(11 · P)` / `O(P)` | `O(P)` | SSIM ayrılabilir 11×11 Gauss |
 
 DP'nin pseudo-polynomial olması, ölçeklenebilirlik deneyinde 10.000 karoda 200 MB geri izleme tablosu sınırına takılmasıyla deneysel olarak da gösterilmiştir. Lagrangian RDO bütçe biriminin büyüklüğünden bağımsızdır. Bellek değerlendirmesinde DP için geri izleme tablosunun boyutu `T · (B_u + 1)` bayt üzerinden hesaplanır; Greedy ve Lagrangian'ın bellek karmaşıklığı teorik olarak `O(T · L)`'dir.
@@ -140,36 +140,49 @@ DP'nin pseudo-polynomial olması, ölçeklenebilirlik deneyinde 10.000 karoda 20
 
 **Tablo 4 — T = 100 → 50.000 karo için süreler ve DP durumu**
 
-| T (karo) | Greedy (ms) | Lagrangian (ms) | DP durumu | DP süre (ms) | DP tablo boyutu (hesap.) | Tahmini DP işlemi |
-|---:|---:|---:|---|---:|---:|---:|
-| 100 | 1.11 | 1.80 | ok | 5.19 | 0.04 MB | 320.000 |
-| 500 | 5.50 | 4.22 | ok | 19.37 | 0.91 MB | 7.656.000 |
-| 1.000 | 5.12 | 6.82 | ok | 51.84 | 3.71 MB | 31.144.000 |
-| 5.000 | 26.66 | 33.97 | ok | 735.56 | 93.04 MB | 780.440.000 |
-| 10.000 | 53.86 | 74.50 | bellek sınırı | — | — | 3.128.080.000 |
-| 50.000 | 285.28 | 364.12 | bellek sınırı | — | — | 77.831.600.000 |
+| T (karo) | Greedy (ms) | Lagrangian (ms) | DP durumu | DP süre (ms) | DP tablo boyutu (hesap.) | Tahmini DP işlemi | L – DP |
+|---:|---:|---:|---|---:|---:|---:|---|
+| 100 | 0.57 | 0.98 | ok | 2.87 | 0.04 MB | 320.000 | 3/100 karo · %0.66 |
+| 500 | 2.67 | 3.53 | ok | 19.86 | 0.91 MB | 7.656.000 | aynı seçim |
+| 1.000 | 5.42 | 7.54 | ok | 58.13 | 3.71 MB | 31.144.000 | aynı seçim |
+| 5.000 | 27.12 | 35.52 | ok | 750.74 | 93.04 MB | 780.440.000 | aynı seçim |
+| 10.000 | 55.81 | 78.50 | bellek sınırı | — | — | 3.128.080.000 | — |
+| 50.000 | 281.62 | 349.18 | bellek sınırı | — | — | 77.831.600.000 | — |
 
 Greedy ve Lagrangian ~`T log T` ve ~`T` ölçeklenirken DP `T · B_u` nedeniyle iki kat karo sayısında 200 MB geri izleme tablosu sınırına takılır. **Sonuç:** Modern yöntem (Lagrangian RDO) ölçeklenebilirlik için gereklidir. Tablodaki DP bellek değerleri geri izleme tablosunun hesaplanan boyutudur; süreler gerçek ölçümdür.
 
+Büyük T'de Lagrangian ile DP'nin aynı seçimi bulması beklenen bir sonuçtur: Lagrangian dışbükey zarf üzerinde LP gevşetmesini, DP ise tam sayılı problemi çözer. Karo sayısı arttıkça integralite açığı tek bir karonun maliyetiyle sınırlı kaldığı için göreli fark ~`O(1/T)` kadar küçülür; bu sette T ≥ 500'de LP çözümü integral çıkmıştır. Yani bu ölçekte asıl fark kalitede değil, süre ve bellekte ortaya çıkar. İki yöntemin gerçekten farklı arama uzaylarına baktığını görmek için küçük ama zor örnekler aşağıdadır.
+
+**Tablo 5 — Küçük ama zor sentetik örnekler (DP 1 baytlık birimle tam optimal)**
+
+| Örnek | T | Bütçe (B) | Greedy – DP (%) | Lagrangian – DP (%) | Farklı seçim | DP'nin zarf dışı seçimi |
+|---|---|---:|---:|---:|---:|---:|
+| zor-1 | 16 | 2.136 | 51.91 | 17.87 | 2/16 | 0/16 |
+| zor-2 | 24 | 3.306 | 37.45 | 9.36 | 2/24 | 0/24 |
+| zor-3 | 32 | 4.475 | 33.36 | 6.96 | 4/32 | 0/32 |
+| zor-4 | 48 | 6.766 | 35.74 | 3.99 | 2/48 | 1/48 |
+
+Bu örneklerde maliyet adımları kaba, bazı ara modlar dışbükey zarfın dışında ve bütçe sıkı tutuldu (7 mod; bütçe = taban + artış aralığının %55'i). DP 1 baytlık birimle tam optimal çalışırken Lagrangian yalnızca zarf noktalarını kullanabildiği ve artan bütçeyi zarf üzerinde tamamlayabildiği için %3.99–17.87 daha kötü amaç değerine ulaşıyor; Greedy ise %33.36–51.91 daha kötü. `zor-4` örneğinde DP'nin zarf dışında kalan bir modu bütçeyi tam doldurmak için seçmesi, iki yöntemin farklı arama uzaylarına baktığının somut kanıtıdır.
+
 ### 5.2 Optimalite Farkı — “Gece Şehri”
 
-**Tablo 5 — Aynı bütçelerde WPSNR (dB) ve bütçe kullanımı**
+**Tablo 6 — Aynı bütçelerde WPSNR (dB) ve bütçe kullanımı (DP 1 B birimle tam optimal)**
 
 | Bütçe | Uniform | Greedy | Lagrangian | DP | Uniform kullanım | Greedy | Lagrangian | DP |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 12 KB | 22.39 | 23.69 | 23.83 | 23.86 | 65.6% | 99.1% | 98.5% | 100.0% |
 | 24 KB | 22.78 | 25.62 | 25.94 | 26.01 | 50.4% | 98.7% | 98.3% | 100.0% |
-| 48 KB | 25.30 | 29.37 | 29.45 | 29.51 | 77.8% | 100.0% | 98.9% | 99.8% |
-| 72 KB | 25.30 | 32.84 | 33.20 | 33.22 | 51.9% | 99.8% | 99.7% | 99.9% |
-| 100 KB | 30.07 | 40.49 | 40.63 | 40.65 | 73.4% | 100.0% | 99.8% | 99.8% |
-| 140 KB | 47.21 | 47.52 | 47.66 | 47.65 | 94.4% | 99.8% | 99.9% | 99.8% |
-| 180 KB | 47.21 | 48.74 | 48.74 | 48.74 | 73.4% | 99.9% | 99.9% | 99.7% |
+| 48 KB | 25.30 | 29.37 | 29.45 | 29.52 | 77.8% | 100.0% | 98.9% | 100.0% |
+| 72 KB | 25.30 | 32.84 | 33.20 | 33.23 | 51.9% | 99.8% | 99.7% | 100.0% |
+| 100 KB | 30.07 | 40.49 | 40.63 | 40.72 | 73.4% | 100.0% | 99.8% | 100.0% |
+| 140 KB | 47.21 | 47.52 | 47.66 | 47.66 | 94.4% | 99.8% | 99.9% | 100.0% |
+| 180 KB | 47.21 | 48.74 | 48.74 | 48.74 | 73.4% | 99.9% | 99.9% | 99.9% |
 
-Lagrangian DP'ye WPSNR'de en fazla ~0.07 dB, amaç değerinde %0.5–1.5 uzaktır; Greedy amaç değerinde %3–9 daha kötüdür (açgözlü sezgisel, bağımlı yükseltmeler); Uniform 1.5–10.6 dB geride kalır ve bütçeyi tam kullanamaz. 140 KB'de Lagrangian'ın DP'den 0.01 dB yüksek görünmesi, DP'nin bütçe birimi yuvarlamasından (`u = 2–4 B`) kaynaklanır; birim küçüldükçe DP optimala yaklaşır ve testlerde brute-force ile birebir doğrulanır.
+DP bu deneyde 1 baytlık birimle çalıştığı için gerçek bayt bütçesi üzerinde tam optimal sonucu verir ve hiçbir bütçede Lagrangian'dan daha kötü olamaz. Lagrangian, DP'ye WPSNR'de en fazla 0.094 dB, amaç değerinde %2.19 uzaktır; 140 KB ve 180 KB'de iki yöntem aynı WPSNR'ye ulaşır. Greedy amaç değerinde %0–9.59 daha kötüdür; Uniform ise 0.45–10.65 dB geride kalır ve bütçenin yalnızca %50–94'ünü kullanabilir. Lagrangian ile DP'nin seçimleri 24–100 KB arasında 4–19 karoda farklıdır (192 karonun %90–98'i aynı); bu yakınlık beklenen bir sonuçtur. İki yöntem de aynı dışbükey zarf noktalarını aday görür ve fark yalnızca bütçe sınırında kalan karolarda, birkaç karonun yer değiştirmesiyle ortaya çıkar. DP'nin üstünlüğü küçük ama zor problemlerde belirginleşir (Tablo 5).
 
 ### 5.3 Harici Referans: Pillow JPEG
 
-**Tablo 6 — Aynı dosya boyutuna binary search ile eşitlenmiş Pillow JPEG karşılaştırması**
+**Tablo 7 — Aynı dosya boyutuna binary search ile eşitlenmiş Pillow JPEG karşılaştırması**
 
 | Bütçe | JPEG q | JPEG PSNR / SSIM | Modern PSNR / SSIM | Uniform PSNR |
 |---:|---:|---|---|---:|
@@ -184,7 +197,7 @@ Dürüst değerlendirme: Olgun Pillow JPEG (4:2:0 kroma alt örnekleme, optimize
 
 ### 5.4 Huffman vs 8-bit Sabit Kod
 
-**Tablo 7 — 64 KB Modern seçimi üzerinde entropi kodlama kazancı**
+**Tablo 8 — 64 KB Modern seçimi üzerinde entropi kodlama kazancı**
 
 | Ölçüt | Değer |
 |---|---:|
@@ -196,7 +209,7 @@ Dürüst değerlendirme: Olgun Pillow JPEG (4:2:0 kroma alt örnekleme, optimize
 
 ### 5.5 Video Sonuçları
 
-**Tablo 8 — 4 sn, 512×288, 40 kare, 16 skip kare üzerinde Uniform ve Modern**
+**Tablo 9 — 4 sn, 512×288, 40 kare, 16 skip kare üzerinde Uniform ve Modern**
 
 | Bütçe | Uniform boyut / kullanım / PSNR | Modern boyut / kullanım / PSNR |
 |---:|---|---|
@@ -226,7 +239,7 @@ Zaman × karo mod haritasında Modern yöntem gökyüzü şeridinde düşük ç�
 
 ## 6. Hazır Kütüphaneler ve Gerekçeleri
 
-**Tablo 9 — Kullanılan hazır bileşenler ve gerekçeleri**
+**Tablo 10 — Kullanılan hazır bileşenler ve gerekçeleri**
 
 | Bileşen | Nerede kullanıldı? | Gerekçe | Çekirdek algoritma mı? |
 |---|---|---|---|
@@ -241,17 +254,17 @@ Zaman × karo mod haritasında Modern yöntem gökyüzü şeridinde düşük ç�
 
 ## 7. Yönerge Şartlarına Uygunluk
 
-**Tablo 10 — Yönerge maddeleri ve projedeki karşılıkları**
+**Tablo 11 — Yönerge maddeleri ve projedeki karşılıkları**
 
 | Yönerge şartı | Projedeki karşılığı | Kanıt |
 |---|---|---|
 | Gerçek yaşam / endüstriyel problem | Kısıtlı bant genişliğinde dosya tabanlı görsel/video iletimi | §1 |
 | En az 3 farklı algoritma | Binary Search, Greedy + Huffman, 0/1 Knapsack DP, Lagrangian RDO, dışbükey zarf | §2.3, §2.4, Tablo 3 |
 | En az 2 algoritma tasarım yaklaşımı | Arama, açgözlü, dinamik programlama, dışbükey optimizasyon / Lagrange | §2.3, §4 |
-| Aynı alt problemin ≥ 2 yöntemle çözümü | Aynı RD tablosu ve bütçe üzerinde 4 tahsis yöntemi | §5.2, Tablo 5 |
+| Aynı alt problemin ≥ 2 yöntemle çözümü | Aynı RD tablosu ve bütçe üzerinde 4 tahsis yöntemi | §5.2, Tablo 6 |
 | Big-O zaman ve bellek karmaşıklığı | Algoritma tablosu ve panel gösterimi | §4, Tablo 3 |
 | Doğruluk, süre, çalışma kalitesi, ölçeklenebilirlik | Testler, benchmark, PSNR/SSIM/WPSNR, DP'ye göre fark | §3, §5 |
-| Temel mantığın öğrencilere ait olması; hazır fonksiyon gerekçeleri | Codec ve tahsisçiler kendi kodumuz; kütüphaneler gerekçeli | §6, Tablo 9 |
+| Temel mantığın öğrencilere ait olması; hazır fonksiyon gerekçeleri | Codec ve tahsisçiler kendi kodumuz; kütüphaneler gerekçeli | §6, Tablo 10 |
 | Test verileri ve deney koşullarının belgelenmesi | Örnek veri tablosu, lisanslar, koşullar | §3.2, Tablo 2 |
 | Çalışan uygulama, kaynak kodu ve rapor | Dashboard + CLI testler + bu rapor | `server.py`, `tests/`, `docs/` |
 | Önerilen veri büyüklükleri (100 → 50.000) | Sentetik ölçeklenebilirlik seti | §5.1, Tablo 4 |
