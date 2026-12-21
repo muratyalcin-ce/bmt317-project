@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
-"""Rapor için mimari (işlem hattı) diyagramını üretir.
+"""Rapor için sade, siyah beyaz sistem mimarisi şemasını üretir.
 
-Çıktı: docs/figures/fig_pipeline.png
+Çıktı: docs/figures/fig_pipeline.png (2400x700)
 Kullanım: python3 tools/make_pipeline_figure.py
+
+Tasarım notları:
+- Raporun sade biçimiyle uyumlu olması için renk, gölge, yuvarlak köşe ve
+  süsleme kullanılmaz. Yalnızca beyaz zemin, ince siyah çerçeveler, düz
+  oklar ve serif yazı tipi vardır.
+- Şema iki satıra yayılır. Üst satır soldan sağa ilerler, sağ uçtan aşağı
+  iner ve alt satır sağdan sola devam eder.
+- Görselin içinde başlık yoktur, başlık raporun şekil altyazısında verilir.
 """
 import os
 from PIL import Image, ImageDraw, ImageFont
@@ -10,6 +18,11 @@ from PIL import Image, ImageDraw, ImageFont
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(BASE, "docs", "figures", "fig_pipeline.png")
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
+
+S = 2  # supersampling: 4800x1400 ciz, 2400x700'e indir
+W, H = 2400, 700
+BLACK = (0, 0, 0)
+WHITE = (255, 255, 255)
 
 
 def find_font(names, fallback):
@@ -21,12 +34,18 @@ def find_font(names, fallback):
     return fallback
 
 
-FONT_REG = find_font(["DejaVuSans.ttf", "LiberationSans-Regular.ttf"], "DejaVuSans.ttf")
-FONT_BOLD = find_font(["DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"], FONT_REG)
+FONT_REG = find_font(
+    ["LiberationSerif-Regular.ttf", "Times_New_Roman.ttf", "DejaVuSerif.ttf"],
+    "DejaVuSerif.ttf",
+)
+FONT_BOLD = find_font(
+    ["LiberationSerif-Bold.ttf", "Times_New_Roman_Bold.ttf", "DejaVuSerif-Bold.ttf"],
+    FONT_REG,
+)
 
 
 def font(size, bold=False):
-    return ImageFont.truetype(FONT_BOLD if bold else FONT_REG, size)
+    return ImageFont.truetype(FONT_BOLD if bold else FONT_REG, int(round(size * S)))
 
 
 def wrap(draw, text, fnt, max_w):
@@ -45,75 +64,90 @@ def wrap(draw, text, fnt, max_w):
     return lines
 
 
+def px(v):
+    return int(round(v * S))
+
+
+def rect(draw, x0, y0, x1, y1, width=3):
+    draw.rectangle([px(x0), px(y0), px(x1), px(y1)], outline=BLACK, width=px(width))
+
+
+def arrow(draw, x0, y0, x1, y1, width=3, head=13, wing=9):
+    """Duz siyah ok. Uc (x1, y1) noktasindadir."""
+    draw.line([px(x0), px(y0), px(x1), px(y1)], fill=BLACK, width=px(width))
+    if x1 > x0 and y1 == y0:  # saga
+        pts = [(x1, y1), (x1 - head, y1 - wing), (x1 - head, y1 + wing)]
+    elif x1 < x0 and y1 == y0:  # sola
+        pts = [(x1, y1), (x1 + head, y1 - wing), (x1 + head, y1 + wing)]
+    elif y1 > y0 and x1 == x0:  # asagi
+        pts = [(x1, y1), (x1 - wing, y1 - head), (x1 + wing, y1 - head)]
+    else:  # yukari
+        pts = [(x1, y1), (x1 - wing, y1 + head), (x1 + wing, y1 + head)]
+    draw.polygon([(px(a), px(b)) for a, b in pts], fill=BLACK)
+
+
+def box(draw, x0, y0, x1, y1, num, title, desc):
+    rect(draw, x0, y0, x1, y1, width=3)
+    f_num = font(24, True)
+    f_title = font(28, True)
+    f_desc = font(20, False)
+    cx = (x0 + x1) / 2.0
+    # Numara, kutunun sol ust kosesinde sade bir etiket olarak durur.
+    draw.text((px(x0 + 16), px(y0 + 11)), "%d." % num, font=f_num, fill=BLACK)
+    # Baslik ortalanmis
+    draw.text((px(cx), px(y0 + 58)), title, font=f_title, fill=BLACK, anchor="mm")
+    # Aciklama, satirlara bolunmus ve ortalanmis
+    lines = wrap(draw, desc, f_desc, px(x1 - x0 - 50))
+    total_h = len(lines) * 27
+    ty = y0 + 118 + (90 - total_h) / 2.0
+    for ln in lines:
+        draw.text((px(cx), px(ty)), ln, font=f_desc, fill=BLACK, anchor="mm")
+        ty += 27
+
+
 def main():
-    W, H = 2400, 700
-    img = Image.new("RGB", (W, H), "#FFFFFF")
+    img = Image.new("RGB", (W * S, H * S), WHITE)
     d = ImageDraw.Draw(img)
 
-    # Başlık
-    title = "İçerik Duyarlı Adaptif Sıkıştırma ve Bit Bütçesi Optimizasyon Motoru — İşlem Hattı"
-    d.text((W // 2, 48), title, font=font(36, True), fill="#0B2545", anchor="mm")
+    margin = 70
+    gap = 60
+    box_w = (W - 2 * margin - 3 * gap) // 4  # 520
+    row1_y0, row1_y1 = 50, 270
+    row2_y0, row2_y1 = 430, 650
+    xs = [margin + i * (box_w + gap) for i in range(4)]  # 70, 650, 1230, 1810
 
-    steps = [
-        ("Görsel / Video", "RGB kareler; 5 örnek görsel, 4 sn klip", "#0EA5E9", "#EFF8FE"),
-        ("İçerik Analizi", "64×64 karo ızgarası + önem haritası w_i\n(gradyan, varyans, merkez)", "#14B8A6", "#EFFBF8"),
-        ("Aday Mod Merdiveni", "Çözünürlük (Tam, 1/2, 1/4, 1/8) × kalite Q\nGörselde 9, videoda 8 mod", "#8B5CF6", "#F5F1FF"),
-        ("RD Tablosu", "Her (karo, mod) gerçekten kodlanır:\nR_i(m) bayt, D_i(m) = w_i·SSE_i", "#6366F1", "#F1F2FF"),
-        ("Bütçe Tahsisi", "Uniform+BS · Greedy · Lagrangian RDO\nDP referans (Knapsack)", "#F59E0B", "#FFF8EB"),
-        ("Mini-JPEG Codec", "DCT → kuantizasyon → zigzag → RLE\n→ kanonik Huffman → .bmb / .bmv", "#EF4444", "#FFF2F2"),
-        ("Decoder + Metrikler", "Kendi decoder'ımız → görüntü\nPSNR · SSIM · WPSNR · gerçek boyut", "#10B981", "#ECFDF6"),
-    ]
-    n = len(steps)
-    margin = 44
-    arrow = 46
-    box_w = (W - 2 * margin - (n - 1) * arrow) // n
-    y0, y1 = 104, 590
-    box_h = y1 - y0
-    f_num = font(26, True)
-    f_title = font(24, True)
-    f_desc = font(18)
-    f_arrow = font(34, True)
+    # Ust satir: 1 -> 2 -> 3 -> 4 (soldan saga)
+    box(d, xs[0], row1_y0, xs[0] + box_w, row1_y1, 1, "Görsel / Video",
+        "RGB görüntü veya video kareleri")
+    box(d, xs[1], row1_y0, xs[1] + box_w, row1_y1, 2, "İçerik Analizi",
+        "64x64 karolar ve her karonun önem puanı")
+    box(d, xs[2], row1_y0, xs[2] + box_w, row1_y1, 3, "Aday Modlar",
+        "Çözünürlük ve kalite seçenekleri")
+    box(d, xs[3], row1_y0, xs[3] + box_w, row1_y1, 4, "RD Tablosu",
+        "Her karo ve mod için gerçek kodlama, boyut ve hata")
 
-    for i, (stitle, sdesc, color, tint) in enumerate(steps):
-        x0 = margin + i * (box_w + arrow)
-        x1 = x0 + box_w
-        # gölge / zemin
-        d.rounded_rectangle((x0 + 5, y0 + 6, x1 + 5, y1 + 6), radius=22, fill="#E2E8F0")
-        d.rounded_rectangle((x0, y0, x1, y1), radius=22, fill=tint, outline=color, width=3)
-        # üst renk şeridi
-        d.rounded_rectangle((x0, y0, x1, y0 + 78), radius=22, fill=color)
-        d.rectangle((x0, y0 + 56, x1, y0 + 78), fill=color)
-        # numara dairesi
-        cx, cy, r = x0 + 44, y0 + 39, 26
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill="#FFFFFF")
-        d.text((cx, cy), str(i + 1), font=f_num, fill=color, anchor="mm")
-        # başlık
-        lines_t = wrap(d, stitle, f_title, box_w - 96)
-        ty = y0 + 29 - (len(lines_t) - 1) * 14
-        for ln in lines_t:
-            d.text((x0 + 80, ty), ln, font=f_title, fill="#FFFFFF", anchor="lm")
-            ty += 28
-        # açıklama
-        yy = y0 + 110
-        for part in sdesc.split("\n"):
-            for ln in wrap(d, part, f_desc, box_w - 40):
-                d.text((x0 + 20, yy), ln, font=f_desc, fill="#1E293B")
-                yy += 27
-            yy += 4
-        # ok
-        if i < n - 1:
-            ax0 = x1 + 8
-            ax1 = x1 + arrow - 8
-            ay = (y0 + y1) // 2
-            d.line((ax0, ay, ax1 - 10, ay), fill="#64748B", width=6)
-            d.polygon([(ax1, ay), (ax1 - 16, ay - 14), (ax1 - 16, ay + 14)], fill="#64748B")
+    cy1 = (row1_y0 + row1_y1) / 2.0
+    for i in range(3):
+        arrow(d, xs[i] + box_w, cy1, xs[i + 1], cy1)
 
-    # Alt bilgi bandı
-    bar = (margin, 622, W - margin, 676)
-    d.rounded_rectangle(bar, radius=16, fill="#0B2545")
-    foot = "B = bant genişliği × süre / 8  −  başlık payı     ·     Aynı RD tablosu → dört tahsis yöntemi → tek gerçek bit akışı     ·     Tüm sayılar koddan"
-    d.text((W // 2, (bar[1] + bar[3]) // 2), foot, font=font(22, True), fill="#E2E8F0", anchor="mm")
+    # Alt satir: 5 -> 6 -> 7 (sagdan sola ilerler)
+    box(d, xs[3], row2_y0, xs[3] + box_w, row2_y1, 5, "Bütçe Tahsisi",
+        "Uniform, Greedy, Lagrangian RDO ve DP")
+    box(d, xs[2], row2_y0, xs[2] + box_w, row2_y1, 6, "Mini-JPEG Codec",
+        "DCT, kuantizasyon, zigzag, RLE ve Huffman")
+    box(d, xs[1], row2_y0, xs[1] + box_w, row2_y1, 7, "Decoder ve Metrikler",
+        "PSNR, SSIM, WPSNR ve gerçek dosya boyutu")
 
+    # 4 -> 5 dikey ok
+    cx4 = xs[3] + box_w / 2.0
+    arrow(d, cx4, row1_y1, cx4, row2_y0)
+
+    # 5 -> 6 ve 6 -> 7 (sola dogru)
+    cy2 = (row2_y0 + row2_y1) / 2.0
+    arrow(d, xs[3], cy2, xs[2] + box_w, cy2)
+    arrow(d, xs[2], cy2, xs[1] + box_w, cy2)
+
+    img = img.resize((W, H), Image.LANCZOS)
     img.save(OUT, optimize=True)
     print("yazıldı:", OUT, img.size)
 

@@ -1,8 +1,8 @@
 # BMT317 Algoritmalar Dönem Projesi Raporu
 ## Kısıtlı Bant Genişliği İçin İçerik Duyarlı Adaptif Görüntü Sıkıştırma ve Bit Bütçesi Optimizasyon Motoru
 
-**Ekip:** [Öğrenci 1 – Ad Soyad / No] · [Öğrenci 2 – Ad Soyad / No]  
-**Ders:** BMT317 Algoritmalar — Gazi Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği  
+**Ekip:** [Öğrenci 1 - Ad Soyad / No], [Öğrenci 2 - Ad Soyad / No]  
+**Ders:** BMT317 Algoritmalar, Gazi Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği  
 **Ders Sorumlusu:** Doç. Dr. Adem Tekerek  
 **Tarih:** Aralık 2026
 
@@ -10,181 +10,186 @@
 
 ## Özet
 
-Kayıtlı bir görsel veya videonun kısıtlı bir bant genişliğinde (ör. 64 kbps) iletileceğini varsayıyoruz. Toplam bit bütçesi `B = bant genişliği × süre / 8` ile sabittir. Geliştirdiğimiz motor görüntüyü 64×64 karolara böler, içerik önemini (gradyan, varyans, merkez önceliği) ölçer, her karo için çözünürlük × kalite modlarından oluşan bir aday merdiveni kurar ve her `(karo, mod)` çiftini **gerçekten kodlayarak** `(R_i(m), D_i(m))` rate-distortion (RD) tablosunu üretir. Aynı alt problemi — karo başına bit tahsisi — dört farklı algoritmayla çözer: **Uniform + Binary Search** (arama), **Greedy artımlı tahsis** (açgözlü, max-heap), **Lagrangian RDO** (alt dışbükey zarf + λ, modern optimizasyon) ve referans olarak **Multiple-Choice Knapsack DP** (dinamik programlama). Tahsis sonucu kendi yazdığımız mini-JPEG codec ile gerçek `.bmb` dosyasına dönüştürülür, kendi decoder'ımızla geri açılır; PSNR, SSIM, WPSNR ve gerçek dosya boyutu ölçülür. Video modunda aynı mekanizma zamansal önem ağırlıklı bütçe paylaşımı ve skip tespiti ile 4 saniyelik klipte gösterilir.
+Kısıtlı bir bant genişliğinde kayıtlı bir görsel veya videonun gönderileceğini düşünüyoruz. Toplam bit bütçesi bant genişliği ile sürenin çarpımından elde ediliyor. Geliştirdiğimiz motor görüntüyü 64x64 karolara ayırıyor ve her karonun içeriğini ayrı ayrı değerlendiriyor. Düz alanlara daha az, kenarlı ve dokulu bölgelere daha çok önem veriyor. Ardından her karo için farklı çözünürlük ve kalite seçeneklerini deniyor. Bu seçeneklerin gerçekten kodlanmasıyla elde edilen boyut ve kalite değerleri bir tabloya yazılıyor.
 
-Sonuçlar: Görsel modda aynı bütçede Modern (Lagrangian RDO) yöntem Uniform'a göre 0.5–10.6 dB daha yüksek WPSNR üretir ve bütçenin %98–100'ünü kullanır (Uniform mod sıçramaları yüzünden %50–94'te kalır). Lagrangian, 1 baytlık birimle tam optimal çalışan DP referansına WPSNR'de en fazla 0.09 dB (amaç değerinde %2.19) uzaktır; bazı bütçelerde ikisi aynı sonuca ulaşır. Sentetik ölçeklenebilirlik deneyinde 50.000 karoda Greedy 282 ms, Lagrangian 349 ms iken DP 10.000 karoda 200 MB geri izleme tablosu sınırına takılır. Huffman kodlama aynı sembol akışında 8-bit sabit koda göre %42.7 kazanç sağlar.
+Aynı bütçe paylaştırma problemini dört farklı yöntemle çözüyoruz. Bunlar Uniform ve Binary Search, Greedy, Lagrangian RDO ve referans olarak kullandığımız DP yöntemleri. Seçilen modlar kendi yazdığımız mini-JPEG codec ile gerçek bir dosyaya dönüştürülüyor. Dosya daha sonra kendi decoder'ımızla açılıyor ve PSNR, SSIM ile WPSNR değerleri ölçülüyor. Video modunda aynı mantık zamansal bütçe paylaşımı ve tekrar eden kareleri atlama özelliğiyle birlikte çalışıyor.
 
-> **Anahtar kelimeler:** bit bütçesi optimizasyonu, rate-distortion optimizasyonu (RDO), Lagrange çarpanı, dışbükey zarf, açgözlü tahsis, dinamik programlama, Huffman kodlama, mini-JPEG codec, içerik-duyarlı sıkıştırma.
+Sonuçlara kısaca bakalım. Görsel modunda Modern yöntem, aynı bütçede Uniform yönteme göre belirgin biçimde daha yüksek WPSNR veriyor ve bütçenin neredeyse tamamını kullanıyor. Lagrangian RDO, tam optimal çalışan DP referansına oldukça yakın sonuçlar üretiyor. Sentetik ölçeklenebilirlik deneyinde Greedy ve Lagrangian 50.000 karoyu yarım saniyenin altında işlerken DP 10.000 karoda bellek sınırına takılıyor. Huffman kodlama ise sabit uzunluklu koda göre önemli bir kazanç sağlıyor.
+
+> **Anahtar kelimeler:** bit bütçesi, sıkıştırma, RD tablosu, Lagrangian RDO, Greedy, dinamik programlama, Huffman kodlama, mini-JPEG.
 
 ## 1. Problem Tanımı ve Özgünlük
 
-- **Gerçek yaşam problemi:** Kısıtlı bant genişliğinde dosya tabanlı (offline) görsel/video iletimi. Canlı yayın veya düşük gecikme hedefi yoktur; bu bize iki geçişli analiz ve önbellekleme imkânı verir.
-- **Özgün katkı:** (1) Karo bazında çözünürlük + kalite mod merdiveni (YouTube per-title çözünürlük merdiveninin karo bazına indirgenmesi), (2) gerçek kodlamayla ölçülmüş RD tablosu, (3) aynı tahsis problemini dört algoritmayla aynı girdi üzerinde yarıştırma, (4) gerçek `.bmb`/`.bmv` bit akışı ve kendi decoder'ımızla doğrulama, (5) her sayıyı koddan üreten çevrimdışı Türkçe dashboard.
-- **Kapsam sınırı:** Basitleştirilmiş codec (H.264/AV1 değil): 8×8 DCT, standart JPEG tabanlı kuantizasyon, zigzag + RLE + statik kanonik Huffman, 4:4:4. Video intra + skip; hareket telafisi yoktur.
+- **Gerçek yaşam problemi:** Kısıtlı bant genişliğinde dosya tabanlı görsel veya video iletimi. Canlı yayın ve düşük gecikme hedefi yok. Bu sayede önce analiz yapıp sonra kodlama şansımız oluyor.
+- **Özgün katkı:** Görüntüyü karo bazında farklı çözünürlük ve kalite seviyelerine ayırıyoruz. Her karoyu gerçekten kodlayarak ölçüyoruz ve aynı bütçeyi dört algoritmayla paylaştırıyoruz. Sonuçta gerçek bir bit akışı üretip kendi decoder'ımızla doğruluyoruz.
+- **Kapsam sınırı:** Codec basitleştirilmiş bir yapıya sahip. 8x8 DCT, kuantizasyon, zigzag, RLE ve statik Huffman adımlarını içeriyor. Video modunda yalnızca kare içi kodlama ve kare atlama var. Hareket telafisi kullanmıyoruz.
 
 ## 2. Sistem Mimarisi
 
-Sistem uçtan uca yedi aşamadan oluşur. Analiz ve RD tablosu iki geçişli (two-pass) çalışır: önce her karo ve aday mod gerçekten kodlanıp maliyet/bozulma ölçülür, sonra bütçe tahsisi yapılır ve seçilen modlarla nihai bit akışı üretilir.
+Sistem baştan sona yedi adımdan oluşuyor. Önce görüntü karolara bölünüyor ve her karonun önemi çıkarılıyor. Sonra aday modlar denenip gerçek kodlamayla bir maliyet ve kalite tablosu hazırlanıyor. Bütçe bu tablo üzerinden paylaştırılıyor. Son aşamada seçilen modlarla dosya üretiliyor ve dosya yeniden açılarak kalite ölçülüyor.
 
-![Şekil 1 — Sistem mimarisi ve işlem hattı](docs/figures/fig_pipeline.png)
+Bütçeyi hesaplarken bant genişliğini saniye cinsinden süreyle çarpıp sekize bölüyoruz. Çıkan bayt miktarından dosya başlığı için gereken payı düşüyoruz. Kalan kısım karoların kodlanması için kullanılıyor.
 
-$$B = \frac{\text{bant genişliği (bps)} \times \text{süre (sn)}}{8} \quad [\text{bayt}], \qquad B_{pay} = B - \text{başlık payı}$$
+![Şekil 1. Sistem mimarisi ve işlem hattı](docs/figures/fig_pipeline.png)
 
 ### 2.1 İçerik Analizi
 
-Görüntü 64×64 karolara bölünür; kenarlar kopyalanarak 64'ün katına tamamlanır, çözümde kırpılır. Karo önem ağırlığı:
+Görüntü 64x64 piksellik karolara bölünüyor. Kenarlarda tam karo oluşmazsa görüntü kenarından kopyalama yapılıyor. Çözüm sırasında bu fazlalık tekrar kırpılıyor.
 
-$$w_i = 0.25 + 0.75 \cdot \text{normalize}\left(0.45 \cdot \text{gradyan}_i + 0.35 \cdot \text{varyans}_i + 0.20 \cdot \text{merkez}_i\right)$$
+Her karonun önemi üç basit ölçüte bakılarak belirleniyor. Kenar yoğunluğu keskin geçişleri yakalıyor. Doku miktarı karonun ne kadar hareketli olduğunu gösteriyor. Merkeze yakınlık ise kompozisyonun ortasına küçük bir öncelik tanıyor. Bu üç değer birleştirilip 0.25 ile 1.0 arasında bir önem puanına dönüştürülüyor. Alt sınır düz alanların tamamen dışarıda kalmamasını sağlıyor. Üst sınır da gürültülü bir dokunun bütçenin tamamını kendine çekmesini engelliyor.
 
-Gradyan enerjisi `|dx| + |dy|` ortalaması, varyans gri seviye varyansı, merkez önceliği Gauss çanıdır. Normalizasyon %5–95 yüzdelik kırpmalı min-max'tir. **Taban 0.25** düz bölgelerde bantlaşmayı önler; **tavan 1.0** gürültülü dokunun tüm bütçeyi sömürmesini engeller. Hesaplama karo başına doğrusal `O(piksel)` karmaşıklıktadır.
+### 2.2 Aday Modlar ve RD Tablosu
 
-### 2.2 Aday Mod Merdiveni ve RD Tablosu
+Her karo için sekizde bir, dörtte bir, yarım ve tam çözünürlük seçenekleri var. Bu seçenekler farklı kalite değerleriyle eşleştiriliyor. Görselde dokuz, videoda sekiz aday mod kullanılıyor. Küçük çözünürlükte kodlanan karolar çözme sırasında tekrar büyütülüyor.
 
-Görsel modları (maliyete göre sıralı): `1/8 Q30, 1/4 Q45, 1/4 Q75, 1/2 Q45, 1/2 Q70, Tam Q30, Tam Q50, Tam Q75, Tam Q92`. Videoda 8 mod kullanılır (`1/8 Q30` … `Tam Q90`). Küçültme kutulu ortalama, büyütme bilinear'dir; decoder aynı büyütmeyi kullanır.
+Bir karonun bir moddaki gerçek boyutunu ve bozulmasını öğrenmek için o karo gerçekten kodlanıyor. Bu işlem bütün karolar ve modlar için bir kez yapılıyor. Ortaya çıkan tabloda her seçeneğin kaç bayt tuttuğu ve kaliteyi ne kadar düşürdüğü yer alıyor. Bozulma hesaplanırken karonun önem puanı da hesaba katılıyor. Böylece önemli bölgelerdeki hatalar daha ağır sayılıyor.
 
-Her `(karo, mod)` çifti için DCT → kuantizasyon → zigzag → RLE → sembol histogramı çıkarılır; tüm karolar ve modlar üzerinden tek statik Huffman tablosu üretilir. Mod başına maliyet, byte hizalı payload baytıdır: `R_i(m) = ceil(bit_i(m) / 8)`. Bozulma, gerçek decode çıktısı ile orijinal karo arasındaki RGB SSE'nin ağırlıklı halidir: `D_i(m) = w_i · SSE_i(m)`. Böylece tahsis kararları tahmine değil ölçüme dayanır ve dört yönteme de aynı tablo girdi olur.
+Huffman tablosu bütün karolar ve modlar için tek seferde hazırlanıyor. Her karonun verisi bayt sınırına hizalanıyor. Bu durum karo başına birkaç bitlik küçük bir kayba yol açıyor. Karşılığında dosya boyutunu önceden kesin olarak hesaplayabiliyoruz ve bütçe garantisi kolayca sağlanıyor.
 
 ### 2.3 Tahsis Yöntemleri
 
-Ortak problem: `min Σ D_i(m_i)` öyle ki `Σ R_i(m_i) ≤ B_pay`.
+Bütün yöntemler aynı soruya cevap arıyor. Elimizdeki bütçeyi karolara dağıtırken toplam bozulmayı en aza indirmek istiyoruz. Dört yöntem bu işi farklı yollarla yapıyor.
 
-1. **Uniform + Binary Search (Arama):** Tek mod `m`; `Σ R_i(m)` mod sırasına göre monotondur (modlar toplam maliyete göre sıralı) → binary search. Zaman `O(T log L)`, ek bellek `O(1)`.
-2. **Greedy (Açgözlü):** Her karo en ucuz modda başlar; her karo için maliyeti artan, bozulması azalan aday zinciri kurulur. Max-heap `(D_cur − D_next) / (R_next − R_cur)` oranı en yüksek yükseltmeyi verir; bütçe yetmezse durur. Her karo en fazla `L − 1` kez yükseltilir → `O(T · L · log T)`, bellek `O(T · L)`.
-3. **Lagrangian RDO (Dışbükey Zarf + λ):** Her karo için `(R, D)` noktalarından domine olmayanlar seçilir, ardından eğimlerin kesin arttığı alt dışbükey zarf stack ile kurulur (`O(L log L)` karo başına). Verilen `λ ≥ 0` için her karo bağımsız `D_i(m) + λ · R_i(m)` ifadesini minimize eder; toplam maliyet λ arttıkça azalır. `λ = 0` bütçeye sığıyorsa en yüksek kalite seçilir; değilse λ üzerinde binary search ile bütçeyi aşmayan en küçük λ bulunur (40–55 iterasyon). Kalan bütçe, zarf üzerindeki sonraki noktalardan oranı en yüksek olanlarla küçük bir greedy tamamlama ile kullanılır. Zaman `O(T · L + K · T · L_h) ≈ O(T · L · K)`, bellek `O(T · L)`.
-4. **DP Referans (Multiple-Choice Knapsack):** Bütçe `u` baytlık birimlere bölünür (`B_u = floor(B_pay / u)`), maliyetler yukarı yuvarlanır `c = ceil(R / u)`. `dp[t][b] = min_m (dp[t−1][b − c_{t,m}] + D_{t,m})`; `choice[t][b]` ile geri izleme yapılır. Zaman `O(T · B_u · L)` pseudo-polynomial, bellek `O(T · B_u)`. Gerçek görselde ve optimalite deneyinde `u = 1 B` kullanılır; yaklaşık 220 KB'a kadar tüm bütçelerde DP gerçek bayt bütçesi üzerinde tam optimal çalışır (daha büyük bütçelerde `u = ceil(B_pay / 220000)`). Sentetik ölçeklenebilirlik deneyinde sabit 64 B, zor küçük örneklerde 1 B kullanılır.
+1. **Uniform ve Binary Search:** Bütün karolara aynı modu veriyoruz. Modlar maliyete göre sıralı olduğu için bütçeye uyan en yüksek modu binary search ile buluyoruz. Yöntem içerikten habersiz olduğu için iyi bir başlangıç noktası sayılır. Ancak bütçenin bir kısmı çoğu zaman boşta kalır.
+2. **Greedy:** Her karo en ucuz modda başlıyor. Daha sonra eklenen her bayta karşılık en çok kazancı getiren yükseltme seçiliyor. Bu seçim için bir öncelik kuyruğu kullanılıyor. Bütçe bir sonraki yükseltmeye yetmediğinde yöntem duruyor. Hızlı çalışıyor ama her zaman en iyi sonucu bulamıyor.
+3. **Lagrangian RDO:** Her karo için maliyet ve kalite noktalarından aşağı doğru dışbükey bir zarf çıkarılıyor. Ardından lambda adı verilen bir fiyat değeriyle her karo için en uygun mod seçiliyor. Lambda büyüdükçe daha az bit harcanıyor. Bütçeye uyan en küçük lambda değeri binary search ile bulunuyor. Artan bütçe kalırsa zarf üzerindeki sonraki noktalarla küçük bir tamamlama yapılıyor. Bu yöntem modern codec'lerin kullandığı mantığa yakın.
+4. **DP Referansı:** Bütçe küçük birimlere bölünüyor. Her karo ve bütçe birimi için en düşük bozulmayı tutan bir tablo dolduruluyor. Sonunda seçimler geriye doğru izlenerek çözüm kuruluyor. Gerçek görselde birim bir bayt seçildiği için yöntem tam optimal sonucu veriyor. Tablo boyutu karo sayısı ve bütçe birimi sayısıyla büyüdüğü için büyük problemlerde belleği zorluyor.
 
-**Bütçe garantisi:** Tüm yöntemler yalnızca `Σ R_i ≤ B_pay` olan seçim döndürür; dosya boyutu `başlık + Σ R_i` olduğundan `.bmb ≤ B` kanıtlanır. DP'de yukarı yuvarlama muhafazakârdır: `Σ R_i ≤ Σ c_i · u ≤ B_u · u ≤ B_pay`.
+Bütün yöntemler yalnızca bütçeye sığan bir seçim döndürüyor. Bu nedenle üretilen dosya her zaman verilen sınırın altında kalıyor.
 
-### 2.4 Mini-JPEG Codec (`.bmb`)
+### 2.4 Mini-JPEG Codec
 
-- 8×8 DCT `F = C · f · Cᵀ` (C ortogonal kosinüs matrisi); Q ile ölçeklenmiş JPEG T.81 tabanlı kuantizasyon; zigzag; DC farkı + AC `(run, size)` RLE (ZRL/EOB); 194 sembollü kanonik Huffman (tüm sembollere sahte frekans 1; kod uzunlukları başlıkta).
-- Kapsayıcı: `BMB1`, sürüm, genişlik/yükseklik (uint16), karo boyu, ızgara, mod sayısı, mod tablosu `(down, q)`, 194 kod uzunluğu, karo başına mod (uint16), byte hizalı karo payload'ları. 1024×768 görselde 192 karo, 9 mod, başlık 609 B'dir.
-- **Karo başına byte hizalama:** birkaç bit israf eder; karo boyutları kesin toplanır ve bütçe garantisi kanıtlanır. Bilinçli mühendislik tercihidir.
-- Decoder bit akışından katsayıları birebir geri üretir; testte orijinal kuantize katsayılar ve decode çıktısı karşılaştırılır.
+Codec sekiz pikselden oluşan bloklar üzerinde çalışıyor. Her blokta önce DCT dönüşümü uygulanıyor. Ardından katsayılar kalite değerine göre kuantize ediliyor. Katsayılar zigzag sırasına diziliyor ve sıfır tekrarları kısa sembollerle yazılıyor. Son adımda kanonik Huffman kodlaması kullanılıyor.
 
-### 2.5 Video Modu (İntra + Skip)
+Üretilen dosyanın uzantısı `.bmb`. Dosyanın başında görüntü boyutu, karo düzeni, mod bilgileri ve Huffman kod uzunlukları bulunuyor. Arkasından her karonun kısa bir başlığı ve kodlanmış verisi geliyor. Decoder bu dosyayı okuyup görüntüyü yeniden oluşturuyor. Testlerde çözülen katsayıların kodlananlarla birebir aynı olduğu doğrulanıyor.
 
-- 4 sn, 10 fps, 512×288, 40 kare; 5×8 = 40 karo, 8 mod. Ortalama mutlak kare farkı 0.8'in altında olan kareler skip edilir (önceki decode karenin kopyası, 1 bayt). Toplam 16 skip kare (6 başlangıç + 10 son).
-- Tüm kareler için tek global Huffman tablosu. Normal kareler için RD tablosu gerçek kodlamayla çıkarılır.
-- Zamansal önem: `0.5 · normalize(karmaşıklık) + 0.5 · normalize(hareket)` → 5 karelik hareketli ortalama → `önem = 0.35 + 0.65 · normalize(skor)`. Her normal kareye minimum payload garanti edilir (water-filling), kalan payload önem oranında paylaştırılır. Kare içinde Modern = Lagrangian RDO; Uniform baseline = eşit kare bütçesi + kare içi tek mod (binary search).
-- `.bmv`: 230 B global başlık + normal kare başlığı (1 + 40 B) + karo payload'ları + skip işareti (1 B). İzleme için ffmpeg/libx264 ile mp4 yazılır; ölçülen sıkıştırılmış boyut `.bmv`'dir.
-- **Sınır:** Hareket telafisi, inter-frame tahmin, B/P kare yoktur; video yalnızca intra + skip'tir.
+### 2.5 Video Modu
 
-### 2.6 Metrikler
+Video denemelerinde 4 saniyelik, 10 fps hızında ve 512x288 boyutunda bir klip kullanıyoruz. Klip 40 kareden oluşuyor ve her kare 40 karoya bölünüyor. Bir kare önceki kareye çok benziyorsa hiç kodlanmıyor. Bu kareler için yalnızca bir baytlık atlama işareti yazılıyor. Toplamda 16 kare atlanıyor.
 
-- **PSNR:** RGB MSE üzerinden `10 · log10(255² / MSE)`.
-- **SSIM:** Gri seviye (Rec.601 luma), 11×11 Gauss penceresi (σ = 1.5), ayrılabilir filtre; C1 = (0.01·255)², C2 = (0.03·255)² (Wang et al., 2004).
-- **WPSNR:** `10 · log10(255² / (Σ w_i · SSE_i / Σ w_i · A_i))` — önemli bölgelerdeki kaliteyi ölçer.
+Kareler arasındaki bütçe paylaşımı iki ölçüte göre yapılıyor. Karmaşıklık karenin ne kadar detaylı olduğunu, hareket ise önceki kareden ne kadar farklı olduğunu gösteriyor. Bu değerler birkaç karelik hareketli ortalamayla yumuşatılıyor. Böylece kalite kareden kareye gereksiz biçimde zıplamıyor. Kare içinde Modern yöntem Lagrangian RDO kullanıyor. Uniform yöntem ise bütçeyi eşit paylaştırıp her kareye tek mod veriyor.
+
+Video dosyasının uzantısı `.bmv`. İzleme kolaylığı için ayrıca mp4 kopyası üretiliyor. Ancak rapordaki boyutlar her zaman `.bmv` dosyasından okunuyor. Video modunda hareket telafisi ve kareler arası tahmin bulunmuyor.
+
+### 2.6 Kalite Metrikleri
+
+Üç metrik kullanıyoruz. PSNR, görüntüler arasındaki ortalama piksel hatasına bakar. SSIM ise parlaklık, kontrast ve yapı benzerliğini birlikte değerlendirir. WPSNR, PSNR'nin karo önem puanlarıyla ağırlıklandırılmış halidir. Önemli bölgelerdeki kaliteyi ölçmek için WPSNR değerine özellikle bakıyoruz.
 
 ### 2.7 Dashboard ve Kullanım
 
-Tek sayfalık, tamamen çevrimdışı, Türkçe ve koyu temalı web arayüzü Python standart kütüphanesi `http.server` ile sunulur. Grafikler yerel Chart.js kopyasıyla çizilir; CDN veya internet gerekmez. Dört sekme bulunur:
+Arayüz tek sayfalık ve tamamen çevrimdışı çalışıyor. Açık temalı, Türkçe ve IBM Plex yazı tiplerini kullanan sade bir tasarımı var. Sunucu Python standart kütüphanesiyle çalışıyor, grafikler yerel Chart.js kopyasıyla çiziliyor. Dört sekme bulunuyor.
 
-- **Görsel:** örnek seçici, bant genişliği ön ayarları ve bütçe slider'ı; orijinal görüntü + karo ızgarası + önem haritası; dört yöntemin gerçek decode edilmiş görüntüleri; kalite / etkin çözünürlük / mod kaplamaları; orijinalde dikdörtgen seçerek senkron zoom; Greedy adım animasyonu; RD eğrisi, tahsis süresi, mod dağılımı ve bit akışı waterfall grafikleri; RD düzlemi (aday modlar, dışbükey zarf, λ teğeti).
-- **Video:** 32 / 64 / 128 KB bütçeleri; orijinal, Uniform ve Modern oynatıcılarının senkron oynatılması; seçili kareyi yan yana inceleme; zaman × karo mod haritası; skip kareleri; kare başına bit, PSNR ve zamansal önem grafikleri.
-- **Deneyler:** `results/experiments.json` dosyasından ölçeklenebilirlik (log-log), DP'ye göre optimalite farkı, Pillow JPEG referansı ve Huffman kazancı.
-- **Algoritmalar:** mimari diyagramı, zaman/bellek karmaşıklığı tablosu, “neyi neden yaptık?” kartları, gerçek dünya eşlemesi ve sınırlamalar.
+- **Görsel sekmesi:** Örnek görsel, bütçe ve dört yöntemin sonuçları burada gösteriliyor. Önem haritası, senkron zoom, Greedy animasyonu, RD eğrisi ve RD düzlemi aynı sayfada yer alıyor.
+- **Video sekmesi:** Üç video senkron oynatılıyor. Kare kare inceleme, zaman ve karo haritası, bit ve PSNR grafikleri burada bulunuyor.
+- **Deneyler sekmesi:** Ölçeklenebilirlik, optimalite farkı, Pillow JPEG karşılaştırması ve Huffman kazancı gösteriliyor.
+- **Algoritmalar sekmesi:** Karmaşıklık tablosu, tasarım gerekçeleri, gerçek dünya karşılıkları ve sınırlamalar anlatılıyor.
 
 ## 3. Doğruluk, Testler ve Veri
 
 ### 3.1 Testler
 
-**Tablo 1 — Test dosyaları ve doğruladıkları**
+**Tablo 1. Test dosyaları ve doğruladıkları**
 
 | Test dosyası | Neyi doğrular? | Sonuç |
 |---|---|---|
-| `tests/test_codec.py` | PSNR/SSIM/WPSNR temel özellikleri; Huffman prefix-free ve tüm semboller tanımlı; karo kodla → decode katsayı birebir eşit; `.bmb` başlık boyutu, kırpma, payload toplamı | Geçti |
-| `tests/test_allocators.py` | Uniform BS doğru mod + probe sayısı; Greedy adım/kümülatif maliyet/bütçe; zarf eğimleri kesin artan; Lagrangian feasible; DP vs brute-force birebir optimum; DP ≤ Greedy; `skipped_memory` / `infeasible` işaretleri | Geçti |
-| `tests/test_pipeline.py` | 4 bütçede 4 yöntem: gerçek `.bmb ≤ bütçe`, dosya = başlık + payload, PSNR/WPSNR/SSIM koddan ve tahminle tutarlı; içerik-duyarlılık; DP ≤ Lagr ~ Greedy < Uniform; RD eğrisi/düzlemi; video `.bmv ≤ bütçe`, skip = 16, mp4 ve kare önbellekleri | Geçti |
+| `tests/test_codec.py` | Metriklerin temel özelliklerini, Huffman kodlarının geçerliliğini, karo kodlama ve çözme işleminin birebir aynı sonucu vermesini ve `.bmb` dosya yapısını kontrol eder. | Geçti |
+| `tests/test_allocators.py` | Dört tahsis yönteminin bütçe sınırını aşmadığını, Greedy adımlarının tutarlı olduğunu, DP'nin küçük problemlerde brute-force ile aynı sonucu verdiğini ve bellek sınırı durumunun doğru işaretlendiğini kontrol eder. | Geçti |
+| `tests/test_pipeline.py` | Gerçek `.bmb` dosyasının bütçeye sığdığını, ölçülen kalite değerlerinin tutarlı olduğunu, içerik duyarlılığını, RD eğrisini ve video sonuçlarını kontrol eder. | Geçti |
 
-Ek doğrulamalar: 1024×768 görselde dört yöntemin `.bmb` dosyası decode edilmiş ve PSNR değerleri RD tablosu tahminiyle 0.01 dB içinde örtüşmüştür. Dashboard tüm sekmelerde otomatik tarayıcı testiyle (Playwright) çalıştırılmış, konsol hatası alınmamıştır.
+Testlerin tamamı geçiyor. Ayrıca dashboard bütün sekmelerde tarayıcı üzerinde denenmiş ve konsolda hata alınmamıştır.
 
 ### 3.2 Test Verileri ve Deney Koşulları
 
-**Tablo 2 — Test verileri ve kaynakları**
+**Tablo 2. Test verileri ve kaynakları**
 
-| Veri | Tür | Boyut | Kaynak / lisans | Kullanım |
+| Veri | Tür | Boyut | Kaynak | Kullanım |
 |---|---|---|---|---|
-| Gece Şehri (`gece_sokak.jpg`) | Görsel | 1024×768 | Picsum Photos #1067 (Unsplash lisansı) | Ana test görseli (benchmark, demo, video kaynağı) |
-| Portre (`portre.jpg`) | Görsel | 1024×768 | Picsum Photos #1025 (Unsplash lisansı) | Demo çeşitliliği |
-| Manzara — Fiyort (`manzara.jpg`) | Görsel | 1024×768 | Picsum Photos #1015 (Unsplash lisansı) | Demo çeşitliliği |
-| E-kitap Sayfası (`metin.jpg`) | Görsel | 1024×768 | Picsum Photos #367 (Unsplash lisansı) | Demo çeşitliliği (keskin yazı kenarları ve yumuşak doku) |
-| Dokulu Sahne (`doku.jpg`) | Görsel | 1024×768 | Picsum Photos #1080 (Unsplash lisansı) | Demo çeşitliliği (yüksek frekanslı doku) |
-| Gece Şehri pan klibi (`clip.mp4`) | Video | 512×288, 10 fps, 40 kare, 4 sn | `gece_sokak.jpg` üzerinden pan/zoom ile üretildi | Video modu demo ve testleri |
-| Sentetik RD problemleri | Sayısal | T ∈ {100, 1.000, 5.000, 10.000, 50.000} ve 500; 8 mod | `benchmark.py`, seed = 2026 + T | Ölçeklenebilirlik deneyi |
+| Gece Şehri (`gece_sokak.jpg`) | Görsel | 1024x768 | Picsum #1067, Unsplash lisansı | Ana test görseli |
+| Portre (`portre.jpg`) | Görsel | 1024x768 | Picsum #1025, Unsplash lisansı | Demo çeşitliliği |
+| Manzara (`manzara.jpg`) | Görsel | 1024x768 | Picsum #1015, Unsplash lisansı | Demo çeşitliliği |
+| E-kitap Sayfası (`metin.jpg`) | Görsel | 1024x768 | Picsum #367, Unsplash lisansı | Demo çeşitliliği |
+| Dokulu Sahne (`doku.jpg`) | Görsel | 1024x768 | Picsum #1080, Unsplash lisansı | Demo çeşitliliği |
+| Gece Şehri klibi (`clip.mp4`) | Video | 512x288, 10 fps, 40 kare | `gece_sokak.jpg` görselinden üretildi | Video modu |
+| Sentetik problemler | Sayısal | 100 ile 50.000 arası karo, 8 mod | `benchmark.py` | Ölçeklenebilirlik deneyi |
 
-**Deney koşulları:** x86_64 Linux, 24 mantıksal CPU, Python 3.14.10, NumPy 2.5.5, Pillow 13.0.0, imageio-ffmpeg 0.8.2. Sentetik ölçeklenebilirlikte T ∈ {100, 500, 1.000, 5.000, 10.000, 50.000}, 8 mod, bütçe birimi = `floor(1.30 · Σ taban birim)`. Greedy/Lagrangian için 2–3 tekrarın medyanı, DP için tek tekrar; DP'de 5 sn süre ve 200 MB bellek sınırı uygulanır. Görsel modu istatistikleri 1024×768 görüntü, 192 karo, 9 mod, başlık 609 B üzerindendir. Tüm ham sayılar `results/experiments.json` dosyasındadır.
+Deneyler x86_64 Linux üzerinde 24 çekirdekli bir işlemcide yapıldı. Python 3.14.10, NumPy 2.5.5 ve Pillow 13.0.0 kullanıldı. Sentetik deneyde bütçe, taban maliyetlerin toplamının 1.30 katı olarak belirlendi. Greedy ve Lagrangian için birkaç tekrarın medyanı alındı. DP tek seferde ölçüldü ve kendisine 5 saniye süre ile 200 MB bellek sınırı kondu. Bütün ham sayılar `results/experiments.json` dosyasında bulunuyor.
 
 ## 4. Karmaşıklık Analizi
 
-**Tablo 3 — Algoritmaların zaman ve bellek karmaşıklıkları**
+Aşağıdaki tabloda T karo sayısını, L aday mod sayısını, B bütçe birimi sayısını ve P piksel sayısını gösteriyor.
 
-| Algoritma | Zaman | Bellek | Not |
+**Tablo 3. Algoritmaların zaman ve bellek karmaşıklıkları**
+
+| Algoritma | Zaman | Bellek | Kısa açıklama |
 |---|---|---|---|
-| İçerik analizi (karo ağırlıkları) | `O(P)` piksel | `O(T)` | Gradyan + varyans + merkez |
-| DCT + kuantizasyon + RLE (RD tablosu) | `O(T · L · B_k)` blok | `O(T · L)` | Blok boyu 8 sabit; gerçek kodlama; byte hizalı R ve SSE |
-| Huffman ağacı kurma | `O(σ log σ)` | `O(σ)` | σ = 194; `heapq` min-merge öncelik kuyruğu |
-| Huffman kodlama / çözme | `O(N)` sembol | `O(1)` ek | Kanonik kod tablosu |
-| Uniform + Binary Search | `O(T log L)` | `O(1)` ek | Mod sırası toplam maliyete göre artan |
-| Greedy artımlı tahsis | `O(T · L · log T)` | `O(T · L)` | Heap boyutu ≤ T; her karo ≤ L − 1 yükseltme |
-| Zarf kurma (Lagrangian ön işlem) | `O(T · L log L)` | `O(T · L)` | Karo başına sıralama + stack |
-| Lagrangian RDO | `O(K · T · L_h + T · L log L)` ≈ `O(T · L · K)` | `O(T · L)` | K ≈ 40–55 λ iterasyonu; L_h ≤ L zarf noktası |
-| DP Referans | `O(T · B_u · L)` pseudo-poly | `O(T · B_u)` | `B_u = B_pay / u`; gerçek görselde `u = 1 B` (≈220 KB'a kadar tam optimal) |
-| PSNR / SSIM / WPSNR | `O(P)` / `O(11 · P)` / `O(P)` | `O(P)` | SSIM ayrılabilir 11×11 Gauss |
+| İçerik analizi | O(P) | O(T) | Her piksel bir kez taranır. |
+| RD tablosu ve codec | O(T * L) | O(T * L) | Blok boyu sabit olduğu için iş karo ve mod sayısıyla çoğalır. |
+| Huffman ağacı | O(S log S) | O(S) | S sembol sayısıdır. |
+| Huffman kodlama ve çözme | O(N) | O(1) ek | N sembol sayısıdır. |
+| Uniform ve Binary Search | O(T log L) | O(1) ek | Mod listesinde ikili arama yapılır. |
+| Greedy | O(T * L * log T) | O(T * L) | Her yükseltme öncelik kuyruğundan seçilir. |
+| Dışbükey zarf kurma | O(T * L log L) | O(T * L) | Her karo için aday noktalar sıralanır. |
+| Lagrangian RDO | O(T * L * K) | O(T * L) | K yaklaşık 40 ile 55 arasında lambda denemesidir. |
+| DP referansı | O(T * B * L) | O(T * B) | Bütçe birimi sayısıyla büyür, bu yüzden pseudo-polynomial sayılır. |
+| Kalite metrikleri | O(P) | O(P) | SSIM filtresi sabit boyutlu bir penceredir. |
 
-DP'nin pseudo-polynomial olması, ölçeklenebilirlik deneyinde 10.000 karoda 200 MB geri izleme tablosu sınırına takılmasıyla deneysel olarak da gösterilmiştir. Lagrangian RDO bütçe biriminin büyüklüğünden bağımsızdır. Bellek değerlendirmesinde DP için geri izleme tablosunun boyutu `T · (B_u + 1)` bayt üzerinden hesaplanır; Greedy ve Lagrangian'ın bellek karmaşıklığı teorik olarak `O(T · L)`'dir.
+DP'nin maliyeti bütçe birimi sayısına bağlı olduğu için büyük problemlerde hızla ağırlaşıyor. 10.000 karoda 200 MB bellek sınırına takılması bunun deneysel göstergesi. Lagrangian RDO ise bütçe biriminin büyüklüğünden bağımsız çalışıyor.
 
 ## 5. Deneysel Sonuçlar
 
-### 5.1 Ölçeklenebilirlik (Sentetik RD Tabloları)
+### 5.1 Ölçeklenebilirlik
 
-**Tablo 4 — T = 100 → 50.000 karo için süreler ve DP durumu**
+**Tablo 4. Farklı karo sayılarında süreler ve DP durumu**
 
-| T (karo) | Greedy (ms) | Lagrangian (ms) | DP durumu | DP süre (ms) | DP tablo boyutu (hesap.) | Tahmini DP işlemi | L – DP |
-|---:|---:|---:|---|---:|---:|---:|---|
-| 100 | 0.57 | 0.98 | ok | 2.87 | 0.04 MB | 320.000 | 3/100 karo · %0.66 |
-| 500 | 2.67 | 3.53 | ok | 19.86 | 0.91 MB | 7.656.000 | aynı seçim |
-| 1.000 | 5.42 | 7.54 | ok | 58.13 | 3.71 MB | 31.144.000 | aynı seçim |
-| 5.000 | 27.12 | 35.52 | ok | 750.74 | 93.04 MB | 780.440.000 | aynı seçim |
-| 10.000 | 55.81 | 78.50 | bellek sınırı | — | — | 3.128.080.000 | — |
-| 50.000 | 281.62 | 349.18 | bellek sınırı | — | — | 77.831.600.000 | — |
+| T (karo) | Greedy (ms) | Lagrangian (ms) | DP durumu | DP süre (ms) | DP tablo boyutu | L ile DP farkı |
+|---:|---:|---:|---|---:|---:|---|
+| 100 | 0.57 | 0.98 | tamamlandı | 2.87 | 0.04 MB | 3 karo farklı, Lagrangian %0.66 daha kötü |
+| 500 | 2.67 | 3.53 | tamamlandı | 19.86 | 0.91 MB | aynı seçim |
+| 1.000 | 5.42 | 7.54 | tamamlandı | 58.13 | 3.71 MB | aynı seçim |
+| 5.000 | 27.12 | 35.52 | tamamlandı | 750.74 | 93.04 MB | aynı seçim |
+| 10.000 | 55.81 | 78.50 | bellek sınırı | yok | yok | yok |
+| 50.000 | 281.62 | 349.18 | bellek sınırı | yok | yok | yok |
 
-Greedy ve Lagrangian ~`T log T` ve ~`T` ölçeklenirken DP `T · B_u` nedeniyle iki kat karo sayısında 200 MB geri izleme tablosu sınırına takılır. **Sonuç:** Modern yöntem (Lagrangian RDO) ölçeklenebilirlik için gereklidir. Tablodaki DP bellek değerleri geri izleme tablosunun hesaplanan boyutudur; süreler gerçek ölçümdür.
+Greedy ve Lagrangian karo sayısı arttıkça makul bir hızda büyüyor. DP ise 10.000 karoda bellek sınırına takılıyor. Tablodaki DP bellek değerleri geri izleme tablosunun hesaplanan boyutunu gösteriyor. Süreler gerçek ölçümlerden geliyor.
 
-Büyük T'de Lagrangian ile DP'nin aynı seçimi bulması beklenen bir sonuçtur: Lagrangian dışbükey zarf üzerinde LP gevşetmesini, DP ise tam sayılı problemi çözer. Karo sayısı arttıkça integralite açığı tek bir karonun maliyetiyle sınırlı kaldığı için göreli fark ~`O(1/T)` kadar küçülür; bu sette T ≥ 500'de LP çözümü integral çıkmıştır. Yani bu ölçekte asıl fark kalitede değil, süre ve bellekte ortaya çıkar. İki yöntemin gerçekten farklı arama uzaylarına baktığını görmek için küçük ama zor örnekler aşağıdadır.
+Büyük karo sayılarında Lagrangian ile DP aynı seçimi buluyor. Bu durum beklenen bir sonuç. Lagrangian çözümü dışbükey zarf üzerinden ilerliyor, DP ise tam sayılı problemi çözüyor. Karo sayısı arttıkça aradaki fark küçülüyor ve bu deneyde 500 karodan itibaren iki yöntem aynı noktaya geliyor. Yani bu ölçekte asıl fark kalitede değil, süre ve bellekte ortaya çıkıyor.
 
-**Tablo 5 — Küçük ama zor sentetik örnekler (DP 1 baytlık birimle tam optimal)**
+**Tablo 5. Küçük ama zor sentetik örnekler**
 
-| Örnek | T | Bütçe (B) | Greedy – DP (%) | Lagrangian – DP (%) | Farklı seçim | DP'nin zarf dışı seçimi |
+| Örnek | T | Bütçe (B) | Greedy DP'den ne kadar kötü? | Lagrangian DP'den ne kadar kötü? | Farklı seçim | DP'nin zarf dışı seçimi |
 |---|---|---:|---:|---:|---:|---:|
-| zor-1 | 16 | 2.136 | 51.91 | 17.87 | 2/16 | 0/16 |
-| zor-2 | 24 | 3.306 | 37.45 | 9.36 | 2/24 | 0/24 |
-| zor-3 | 32 | 4.475 | 33.36 | 6.96 | 4/32 | 0/32 |
-| zor-4 | 48 | 6.766 | 35.74 | 3.99 | 2/48 | 1/48 |
+| zor-1 | 16 | 2.136 | %51.91 | %17.87 | 2 / 16 | 0 / 16 |
+| zor-2 | 24 | 3.306 | %37.45 | %9.36 | 2 / 24 | 0 / 24 |
+| zor-3 | 32 | 4.475 | %33.36 | %6.96 | 4 / 32 | 0 / 32 |
+| zor-4 | 48 | 6.766 | %35.74 | %3.99 | 2 / 48 | 1 / 48 |
 
-Bu örneklerde maliyet adımları kaba, bazı ara modlar dışbükey zarfın dışında ve bütçe sıkı tutuldu (7 mod; bütçe = taban + artış aralığının %55'i). DP 1 baytlık birimle tam optimal çalışırken Lagrangian yalnızca zarf noktalarını kullanabildiği ve artan bütçeyi zarf üzerinde tamamlayabildiği için %3.99–17.87 daha kötü amaç değerine ulaşıyor; Greedy ise %33.36–51.91 daha kötü. `zor-4` örneğinde DP'nin zarf dışında kalan bir modu bütçeyi tam doldurmak için seçmesi, iki yöntemin farklı arama uzaylarına baktığının somut kanıtıdır.
+Bu örneklerde maliyet adımları daha kaba, bazı ara modlar zarfın dışında ve bütçe daha sıkı. DP bir baytlık birimle tam optimal çalışıyor. Lagrangian yalnızca zarf noktalarını kullanabildiği için DP'nin %3.99 ile %17.87 arasında gerisinde kalıyor. Greedy ise %33 ile %52 arasında daha kötü. `zor-4` örneğinde DP'nin zarf dışında kalan bir modu seçmesi, iki yöntemin farklı arama uzaylarına baktığını açıkça gösteriyor.
 
-### 5.2 Optimalite Farkı — “Gece Şehri”
+### 5.2 Optimalite Farkı
 
-**Tablo 6 — Aynı bütçelerde WPSNR (dB) ve bütçe kullanımı (DP 1 B birimle tam optimal)**
+Bu deneyi "Gece Şehri" görseli üzerinde yaptık. Görsel 1024x768 boyutunda ve 192 karodan oluşuyor. DP bir baytlık birimle çalıştığı için sonuçları tam optimal.
+
+**Tablo 6. Aynı bütçelerde WPSNR değerleri ve bütçe kullanımı**
 
 | Bütçe | Uniform | Greedy | Lagrangian | DP | Uniform kullanım | Greedy | Lagrangian | DP |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 12 KB | 22.39 | 23.69 | 23.83 | 23.86 | 65.6% | 99.1% | 98.5% | 100.0% |
-| 24 KB | 22.78 | 25.62 | 25.94 | 26.01 | 50.4% | 98.7% | 98.3% | 100.0% |
-| 48 KB | 25.30 | 29.37 | 29.45 | 29.52 | 77.8% | 100.0% | 98.9% | 100.0% |
-| 72 KB | 25.30 | 32.84 | 33.20 | 33.23 | 51.9% | 99.8% | 99.7% | 100.0% |
-| 100 KB | 30.07 | 40.49 | 40.63 | 40.72 | 73.4% | 100.0% | 99.8% | 100.0% |
-| 140 KB | 47.21 | 47.52 | 47.66 | 47.66 | 94.4% | 99.8% | 99.9% | 100.0% |
-| 180 KB | 47.21 | 48.74 | 48.74 | 48.74 | 73.4% | 99.9% | 99.9% | 99.9% |
+| 12 KB | 22.39 | 23.69 | 23.83 | 23.86 | %65.6 | %99.1 | %98.5 | %100.0 |
+| 24 KB | 22.78 | 25.62 | 25.94 | 26.01 | %50.4 | %98.7 | %98.3 | %100.0 |
+| 48 KB | 25.30 | 29.37 | 29.45 | 29.52 | %77.8 | %100.0 | %98.9 | %100.0 |
+| 72 KB | 25.30 | 32.84 | 33.20 | 33.23 | %51.9 | %99.8 | %99.7 | %100.0 |
+| 100 KB | 30.07 | 40.49 | 40.63 | 40.72 | %73.4 | %100.0 | %99.8 | %100.0 |
+| 140 KB | 47.21 | 47.52 | 47.66 | 47.66 | %94.4 | %99.8 | %99.9 | %100.0 |
+| 180 KB | 47.21 | 48.74 | 48.74 | 48.74 | %73.4 | %99.9 | %99.9 | %99.9 |
 
-DP bu deneyde 1 baytlık birimle çalıştığı için gerçek bayt bütçesi üzerinde tam optimal sonucu verir ve hiçbir bütçede Lagrangian'dan daha kötü olamaz. Lagrangian, DP'ye WPSNR'de en fazla 0.094 dB, amaç değerinde %2.19 uzaktır; 140 KB ve 180 KB'de iki yöntem aynı WPSNR'ye ulaşır. Greedy amaç değerinde %0–9.59 daha kötüdür; Uniform ise 0.45–10.65 dB geride kalır ve bütçenin yalnızca %50–94'ünü kullanabilir. Lagrangian ile DP'nin seçimleri 24–100 KB arasında 4–19 karoda farklıdır (192 karonun %90–98'i aynı); bu yakınlık beklenen bir sonuçtur. İki yöntem de aynı dışbükey zarf noktalarını aday görür ve fark yalnızca bütçe sınırında kalan karolarda, birkaç karonun yer değiştirmesiyle ortaya çıkar. DP'nin üstünlüğü küçük ama zor problemlerde belirginleşir (Tablo 5).
+Lagrangian, DP'ye WPSNR'de en fazla 0.094 dB uzak kalıyor. Amaç değerindeki fark ise en fazla %2.19. 140 KB ve 180 KB bütçelerinde iki yöntem aynı kaliteye ulaşıyor. Greedy amaç değerinde %0 ile %9.59 arasında daha kötü. Uniform ise 0.45 ile 10.65 dB arasında geride kalıyor ve bütçenin yalnızca %50 ile %94 arasındaki kısmını kullanabiliyor.
 
-### 5.3 Harici Referans: Pillow JPEG
+Lagrangian ile DP seçimleri 24 ile 100 KB arasında 4 ile 19 karoda farklılaşıyor. Yani 192 karonun %90 ile %98 kadarı aynı modu alıyor. Bu yakınlık doğal. İki yöntem de aynı zarf noktalarını aday görüyor. Fark yalnızca bütçe sınırında kalan birkaç karoda ortaya çıkıyor. DP'nin avantajı küçük ve zor problemlerde daha belirgin hale geliyor.
 
-**Tablo 7 — Aynı dosya boyutuna binary search ile eşitlenmiş Pillow JPEG karşılaştırması**
+### 5.3 Pillow JPEG Karşılaştırması
 
-| Bütçe | JPEG q | JPEG PSNR / SSIM | Modern PSNR / SSIM | Uniform PSNR |
+**Tablo 7. Aynı dosya boyutuna getirilmiş Pillow JPEG ile karşılaştırma**
+
+| Bütçe | JPEG kalitesi | JPEG PSNR / SSIM | Modern PSNR / SSIM | Uniform PSNR |
 |---:|---:|---|---|---:|
 | 24 KB | 12 | 27.94 / 0.8641 | 27.47 / 0.8310 | 24.85 |
 | 48 KB | 34 | 32.09 / 0.9404 | 30.66 / 0.9016 | 27.40 |
@@ -193,23 +198,25 @@ DP bu deneyde 1 baytlık birimle çalıştığı için gerçek bayt bütçesi ü
 | 140 KB | 94 | 50.72 / 0.9993 | 48.65 / 0.9987 | 48.13 |
 | 180 KB | 95 | 51.35 / 0.9995 | 49.96 / 0.9989 | 48.13 |
 
-Dürüst değerlendirme: Olgun Pillow JPEG (4:2:0 kroma alt örnekleme, optimize edilmiş standart kuantizasyon) çoğu noktada öndedir; Modern yöntemimiz 72 KB'de öne geçer, yüksek bütçede 1–5 dB geride kalır. Nedenleri: kaba mod merdiveni, karo bağımsızlığı + byte hizalama, kroma alt örnekleme olmaması. Buna karşın kendi codec'imiz Uniform'a göre 5–13 dB kazanır.
+Pillow JPEG kalitesini binary search ile ayarlayıp dosyayı verilen bütçeye sığdırdık. JPEG çoğu bütçede bizden daha iyi sonuç veriyor. Modern yöntemimiz 72 KB bütçesinde öne geçiyor. Yüksek bütçelerde ise 1 ile 5 dB arasında geride kalıyor. Bunun nedenleri kaba mod listesi, karoların birbirinden bağımsız kodlanması ve kroma alt örnekleme kullanılmaması. Buna rağmen kendi codec'imiz Uniform'a göre 5 ile 13 dB arasında kazanç sağlıyor.
 
-### 5.4 Huffman vs 8-bit Sabit Kod
+### 5.4 Huffman Kodlama Kazancı
 
-**Tablo 8 — 64 KB Modern seçimi üzerinde entropi kodlama kazancı**
+**Tablo 8. 64 KB bütçesinde Modern seçim üzerinde Huffman kazancı**
 
 | Ölçüt | Değer |
 |---|---:|
 | Sembol sayısı | 94.775 |
-| Ek bit (DC/AC genlik) | 142.803 |
-| Huffman payload | 64.594 B |
-| 8-bit sabit kod karşılığı | 112.626 B |
-| Huffman kazancı (bit düzeyinde) | **%42.7** |
+| Ek bit sayısı | 142.803 |
+| Huffman ile payload | 64.594 B |
+| 8 bit sabit kodla karşılığı | 112.626 B |
+| Kazanç | **%42.7** |
+
+Aynı sembolleri sabit uzunluklu kod yerine Huffman ile yazmak dosyayı belirgin biçimde küçültüyor. Aradaki fark tamamen entropi kodlamasından geliyor.
 
 ### 5.5 Video Sonuçları
 
-**Tablo 9 — 4 sn, 512×288, 40 kare, 16 skip kare üzerinde Uniform ve Modern**
+**Tablo 9. 4 saniyelik klipte Uniform ve Modern sonuçları**
 
 | Bütçe | Uniform boyut / kullanım / PSNR | Modern boyut / kullanım / PSNR |
 |---:|---|---|
@@ -217,77 +224,76 @@ Dürüst değerlendirme: Olgun Pillow JPEG (4:2:0 kroma alt örnekleme, optimize
 | 64 KB | 61.385 B / %93.7 / 23.97 dB | 63.485 B / %96.9 / 24.00 dB |
 | 128 KB | 61.385 B / %46.8 / 23.97 dB | **124.886 B / %95.3 / 25.36 dB** |
 
-Zaman × karo mod haritasında Modern yöntem gökyüzü şeridinde düşük çözünürlük, bina/şehir şeridinde tam çözünürlük seçer; Uniform tüm kareye tek mod verir ve düşük bütçede bütçenin yalnızca %37'sini kullanabilir. Skip kareleri 1 bayt ile geçilir.
+Modern yöntem kare içinde gökyüzüne düşük çözünürlük, binalara tam çözünürlük veriyor. Uniform yöntem bütün kareye tek mod uyguluyor. Bu yüzden özellikle düşük bütçede bütçenin büyük kısmı boşta kalıyor. Değişmeyen kareler ise yalnızca bir bayt harcanarak atlanıyor.
 
 ### 5.6 Dashboard Görselleri
 
-Çalışan uygulamadan alınan ekran görüntüleri aşağıdadır. Tüm sekmeler çevrimdışı çalışır; konsolda hata yoktur.
+Çalışan uygulamadan alınan ekran görüntüleri aşağıda yer alıyor.
 
-![Şekil 2 — Görsel sekmesi: bütçe kontrolleri, orijinal görüntü ve karo ızgarası](docs/figures/fig_gorsel.png)
+![Şekil 2. Görsel sekmesi, bütçe kontrolleri ve orijinal görüntü](docs/figures/fig_gorsel.png)
 
-![Şekil 3 — Dört tahsis yönteminin karşılaştırması (etkin çözünürlük kaplaması; mavi = 1/2, yeşil = Tam, kırmızı/turuncu = 1/8–1/4)](docs/figures/fig_kartlar.png)
+![Şekil 3. Dört yöntemin etkin çözünürlük haritasıyla karşılaştırılması](docs/figures/fig_kartlar.png)
 
-![Şekil 4 — RD düzlemi: aday modlar, alt dışbükey zarf ve eğimi −λ/A olan teğet](docs/figures/fig_rdplane.png)
+![Şekil 4. RD düzleminde aday modlar, dışbükey zarf ve teğet](docs/figures/fig_rdplane.png)
 
-![Şekil 5 — Greedy adım adım tahsis animasyonu](docs/figures/fig_greedy.png)
+![Şekil 5. Greedy yönteminin adım adım ilerleyişi](docs/figures/fig_greedy.png)
 
-![Şekil 6 — Video: zaman × karo mod haritası (Uniform ve Modern; gri sütunlar skip kareleri)](docs/figures/fig_video_maps.png)
+![Şekil 6. Video için zaman ve karo mod haritası](docs/figures/fig_video_maps.png)
 
-![Şekil 7 — Deneyler sekmesi: ölçeklenebilirlik grafiği ve tablosu](docs/figures/fig_scalability.png)
+![Şekil 7. Deneyler sekmesinde ölçeklenebilirlik sonuçları](docs/figures/fig_scalability.png)
 
-![Şekil 8 — Deneyler sekmesi: optimalite karşılaştırması ve DP'ye göre farklar](docs/figures/fig_optimality.png)
+![Şekil 8. Deneyler sekmesinde optimalite karşılaştırması](docs/figures/fig_optimality.png)
 
 ## 6. Hazır Kütüphaneler ve Gerekçeleri
 
-**Tablo 10 — Kullanılan hazır bileşenler ve gerekçeleri**
+**Tablo 10. Kullanılan hazır bileşenler**
 
 | Bileşen | Nerede kullanıldı? | Gerekçe | Çekirdek algoritma mı? |
 |---|---|---|---|
-| **numpy** | DCT matris çarpımı, dizi işlemleri, DP iç döngüsü vektörizasyonu, SSIM filtreleri | Algoritma mantığı (DCT matrisi, kuantizasyon, RLE, Huffman, zarf, DP, tahsisçiler) tarafımızca yazıldı; numpy yalnızca sayısal dizi altyapısıdır | Hayır |
-| **Pillow** | Görsel dosyası okuma/yazma + yalnızca harici JPEG referansı | Çekirdek codec değildir; PIL JPEG yalnızca referans deneyinde kullanılır | Hayır |
-| **imageio-ffmpeg** | mp4 kare okuma/yazma, izleme mp4'ü üretme | Sıkıştırma algoritması değil; girdi/çıktı ve görüntüleme amaçlı ffmpeg ikilisi | Hayır |
-| **Chart.js 4.4.1** (yerel) | Grafik çizimi | Sunum görselliği; CDN yok, `web/vendor/` altında yerel kopya; tüm veri sunucudan JSON olarak gelir | Hayır |
-| **Python standart kütüphanesi:** `heapq`, `struct`, `json`, `http.server` | Öncelik kuyruğu, ikili kapsayıcı, JSON, HTTP sunucusu | `heapq` Huffman ağacı ve Greedy için min/max öncelik kuyruğudur; birleştirme ve tahsis mantığı bize aittir. `http.server` ek framework kurulum riskini ortadan kaldırır | Yardımcı |
-| **Python `sorted` (Timsort)** | L ≤ 9 aday modun sıralanması, 194 kod uzunluğunun kanonik sıralaması, dosya listeleri | Ana algoritma değildir; küçük, sabit boyutlu listeler için standart sıralama kullanılmıştır | Yardımcı |
+| numpy | Dizi işlemleri, DCT hesapları ve DP döngüsü | Sayısal altyapı sağlar. Codec ve tahsis mantığı bize aittir. | Hayır |
+| Pillow | Görsel okuma, yazma ve JPEG karşılaştırması | Yalnızca dosya işlemleri ve harici referans için kullanılır. | Hayır |
+| imageio-ffmpeg | Video karelerini okuma ve mp4 üretme | Girdi çıktı kolaylığı sağlar. Sıkıştırma mantığı bize aittir. | Hayır |
+| Chart.js | Grafik çizimi | Yerel kopya olarak kullanılır, internet gerektirmez. | Hayır |
+| Python standart kütüphanesi | Öncelik kuyruğu, dosya yapısı, JSON ve sunucu | `heapq` ve `http.server` gibi araçlar işleri kolaylaştırır. | Yardımcı |
 
-**Core algoritmalar bize aittir:** 2B DCT matrisi ve blok dönüşümü, JPEG kuantizasyon ölçekleme, zigzag, DC/AC RLE, kanonik Huffman ağacı + kodlama/çözme, `.bmb` / `.bmv` kapsayıcı, önem haritası, alt dışbükey zarf, λ binary search, greedy heap tahsisi, DP knapsack, PSNR/SSIM/WPSNR. `cv2.imencode` veya PIL JPEG çekirdek codec olarak kullanılmaz.
+Codec'in ve tahsis yöntemlerinin temel mantığı bize ait. DCT dönüşümü, kuantizasyon, zigzag, RLE, Huffman ağacı, dışbükey zarf, Greedy ve DP adımlarını kendimiz yazdık. PIL veya OpenCV JPEG'i çekirdek codec olarak kullanmıyoruz.
 
 ## 7. Yönerge Şartlarına Uygunluk
 
-**Tablo 11 — Yönerge maddeleri ve projedeki karşılıkları**
+**Tablo 11. Yönerge maddeleri ve karşılıkları**
 
 | Yönerge şartı | Projedeki karşılığı | Kanıt |
 |---|---|---|
-| Gerçek yaşam / endüstriyel problem | Kısıtlı bant genişliğinde dosya tabanlı görsel/video iletimi | §1 |
-| En az 3 farklı algoritma | Binary Search, Greedy + Huffman, 0/1 Knapsack DP, Lagrangian RDO, dışbükey zarf | §2.3, §2.4, Tablo 3 |
-| En az 2 algoritma tasarım yaklaşımı | Arama, açgözlü, dinamik programlama, dışbükey optimizasyon / Lagrange | §2.3, §4 |
-| Aynı alt problemin ≥ 2 yöntemle çözümü | Aynı RD tablosu ve bütçe üzerinde 4 tahsis yöntemi | §5.2, Tablo 6 |
-| Big-O zaman ve bellek karmaşıklığı | Algoritma tablosu ve panel gösterimi | §4, Tablo 3 |
-| Doğruluk, süre, çalışma kalitesi, ölçeklenebilirlik | Testler, benchmark, PSNR/SSIM/WPSNR, DP'ye göre fark | §3, §5 |
-| Temel mantığın öğrencilere ait olması; hazır fonksiyon gerekçeleri | Codec ve tahsisçiler kendi kodumuz; kütüphaneler gerekçeli | §6, Tablo 10 |
-| Test verileri ve deney koşullarının belgelenmesi | Örnek veri tablosu, lisanslar, koşullar | §3.2, Tablo 2 |
-| Çalışan uygulama, kaynak kodu ve rapor | Dashboard + CLI testler + bu rapor | `server.py`, `tests/`, `docs/` |
-| Önerilen veri büyüklükleri (100 → 50.000) | Sentetik ölçeklenebilirlik seti | §5.1, Tablo 4 |
-| Optimal çözüme uzaklık | DP'ye göre WPSNR ve amaç değeri farkı; brute-force doğrulama | §3.1, §5.2 |
+| Gerçek yaşam problemi | Kısıtlı bant genişliğinde görsel ve video iletimi | Bölüm 1 |
+| En az üç algoritma | Binary Search, Greedy, Huffman, DP ve Lagrangian RDO | Bölüm 2.3, Tablo 3 |
+| En az iki tasarım yaklaşımı | Arama, açgözlü, dinamik programlama ve dışbükey optimizasyon | Bölüm 2.3 ve 4 |
+| Aynı alt problemin iki yöntemle çözümü | Aynı bütçe problemi dört yöntemle çözülüyor | Tablo 6 |
+| Zaman ve bellek karmaşıklığı | Karmaşıklık tablosu hazırlandı | Tablo 3 |
+| Doğruluk, süre, kalite ve ölçeklenebilirlik | Testler, deneyler ve kalite metrikleri yapıldı | Bölüm 3 ve 5 |
+| Temel mantığın bize ait olması | Codec ve tahsis yöntemleri kendi kodumuz | Bölüm 6 |
+| Test verileri ve koşulların belgelenmesi | Veri tablosu ve deney koşulları yazıldı | Tablo 2 |
+| Çalışan uygulama, kaynak kodu ve rapor | Dashboard, testler ve bu rapor teslim edildi | `server.py`, `tests/` |
+| 100 ile 50.000 arası veri büyüklükleri | Sentetik ölçeklenebilirlik deneyi yapıldı | Tablo 4 |
+| Optimal çözüme uzaklık | DP'ye göre kalite ve amaç farkı ölçüldü | Tablo 5 ve 6 |
 
 ## 8. Sınırlamalar ve Gelecek Çalışmalar
 
-- Codec 4:4:4'tür (kroma alt örnekleme yok); Huffman statik ve tek tablodur (bağlamsal/aritmetik kodlama yok).
-- Karolar bağımsız kodlanır ve karo başına byte hizalanır (küçük bit israfı, büyük bütçe garantisi kolaylığı).
-- Video yalnızca intra + skip'tir; hareket telafisi, P/B kare ve artık kodlama yoktur. Oranlar H.264/AV1'in gerisindedir.
-- DP bütçe birimi yuvarlaması nedeniyle gerçek görselde tam optimal olmayabilir (küçük birimle optimala yaklaşır; bellek `T · B_u` ile büyür). 10.000+ karoda sentetik deneyde 200 MB sınırına takılır.
-- Pillow JPEG referansı, olgun standart JPEG'in düşük/yüksek bütçelerde bizden daha iyi olabildiğini göstermektedir; bu dürüst bir sınırlamadır.
-- VMAF gibi algısal metrikler, quadtree bölütleme, 4:2:0 kroma ve hareket telafisi gelecek işlerdir.
-- Dashboard tek kullanıcılı çevrimdışı demo içindir; canlı yayın / gerçek zamanlı akış hedefi yoktur.
+- Codec 4:4:4 renk formatında çalışıyor. Kroma alt örnekleme kullanmıyoruz. Huffman tablosu statik ve bütün kareler için aynı.
+- Karolar birbirinden bağımsız kodlanıyor ve bayt sınırına hizalanıyor. Bu durum küçük bir boyut kaybına yol açıyor.
+- Video modunda hareket telafisi ve kareler arası tahmin yok. Bu yüzden sıkıştırma oranları H.264 ve AV1'in gerisinde kalıyor.
+- DP gerçek görselde tam optimal çalışıyor. Ancak büyük problemlerde bellek ihtiyacı karo ve bütçe birimi sayısıyla birlikte hızla artıyor. Sentetik deneyde 10.000 karoda 200 MB sınırına takılıyor.
+- Pillow JPEG düşük ve yüksek bütçelerin çoğunda bizden daha iyi. Bunu dürüst bir referans olarak rapora ekledik.
+- VMAF gibi algısal metrikler, quadtree bölütleme, 4:2:0 kroma ve hareket telafisi gelecek çalışmalar arasında.
+- Dashboard tek kullanıcılı ve çevrimdışı bir demo olarak tasarlandı. Canlı yayın hedefi bulunmuyor.
 
 ## 9. Sonuç
 
-Aynı bit tahsisi alt problemini dört algoritmayla çözen, içerik-duyarlı mod seçimi yapan, gerçek bit akışı üreten ve tüm iddiaları ölçülebilir metriklerle kanıtlayan çalışan bir sistem geliştirdik. Yönerge şartları (≥ 3 algoritma, ≥ 2 tasarım yaklaşımı, aynı alt problemin ≥ 2 yöntemle çözümü, Big-O analizi, doğruluk/süre/kalite/ölçeklenebilirlik, kendi kodumuz + gerekçeli kütüphaneler, testler ve rapor) karşılanmıştır. Proje, modern codec'lerin örtük yaptığı RD optimizasyonunu ve bitin gölge fiyatı λ'yı açık ve görsel biçimde ortaya koymaktadır.
+Aynı bit bütçesini dört farklı algoritmayla paylaştıran çalışan bir sistem geliştirdik. Sistem içerik önemine göre karo seçiyor, gerçek bit akışı üretiyor ve sonuçları ölçülebilir metriklerle gösteriyor. Yönergenin istediği algoritma çeşitliliği, karmaşıklık analizi, doğruluk testleri ve performans karşılaştırmaları tamamlandı. Proje, modern codec'lerin içerik duyarlı bit paylaşımı mantığını anlaşılır ve görsel bir biçimde sunuyor.
 
 ## Kaynaklar
 
-- ITU-T T.81 (JPEG), *Information technology – Digital compression and coding of continuous-tone still images*, 1992.
-- Wang, Z., Bovik, A. C., Sheikh, H. R., Simoncelli, E. P. (2004). *Image Quality Assessment: From Error Visibility to Structural Similarity*. IEEE Transactions on Image Processing, 13(4), 600–612.
-- Wiegand, T., Sullivan, G. J., Bjontegaard, G., Luthra, A. (2003). *Overview of the H.264/AVC Video Coding Standard*. IEEE Transactions on Circuits and Systems for Video Technology, 13(7), 560–576.
-- Kellogg, S., Ogden, M., Jara, D. (2020). *Optimizing 360/YouTube per-title encoding*. YouTube Engineering Blog.
-- Gazi Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü, *2026-2027 BMT317 – Algoritmalar Dönem Projesi Yönergesi* (Doç. Dr. Adem Tekerek).
+- ITU-T T.81, JPEG standardı, 1992.
+- Wang, Z., Bovik, A. C., Sheikh, H. R. ve Simoncelli, E. P. (2004). Image Quality Assessment: From Error Visibility to Structural Similarity. IEEE Transactions on Image Processing, 13(4), 600-612.
+- Wiegand, T., Sullivan, G. J., Bjontegaard, G. ve Luthra, A. (2003). Overview of the H.264/AVC Video Coding Standard. IEEE Transactions on Circuits and Systems for Video Technology, 13(7), 560-576.
+- Kellogg, S., Ogden, M. ve Jara, D. (2020). Optimizing 360/YouTube per-title encoding. YouTube Engineering Blog.
+- Gazi Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü, 2026-2027 BMT317 Algoritmalar Dönem Projesi Yönergesi.

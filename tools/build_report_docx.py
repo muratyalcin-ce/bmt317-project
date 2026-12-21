@@ -40,25 +40,19 @@ MD_PATH = os.path.join(BASE, "RAPOR.md")
 OUT_DOCX = os.path.join(BASE, "docs", "BMT317_Proje_Raporu.docx")
 OUT_PDF = os.path.join(BASE, "docs", "BMT317_Proje_Raporu.pdf")
 
-# Renk paleti
-NAVY = RGBColor(0x0B, 0x25, 0x45)
-BLUE = RGBColor(0x12, 0x35, 0x5B)
-MID_BLUE = RGBColor(0x1F, 0x4E, 0x79)
-ACCENT = RGBColor(0x0E, 0x74, 0x90)
-TEXT = RGBColor(0x1F, 0x29, 0x37)
-MUTED = RGBColor(0x5B, 0x6B, 0x82)
-WHITE = RGBColor(0xFF, 0xFF, 0xFF)
-CODE_COLOR = RGBColor(0x1E, 0x3A, 0x5F)
-HEX_HEADER = "12355B"
-HEX_ALT = "F3F6FB"
-HEX_BORDER = "C9D3E0"
-HEX_CODE = "EEF2F7"
-HEX_CALLOUT = "EAF4FB"
-HEX_FORMULA = "F1F5FB"
+# Duz rapor stili: siyah metin, Times New Roman
+BLACK = RGBColor(0, 0, 0)
+NAVY = BLUE = MID_BLUE = ACCENT = TEXT = MUTED = WHITE = CODE_COLOR = BLACK
+HEX_HEADER = "FFFFFF"
+HEX_ALT = "FFFFFF"
+HEX_BORDER = "000000"
+HEX_CODE = "FFFFFF"
+HEX_CALLOUT = "FFFFFF"
+HEX_FORMULA = "FFFFFF"
 
-BODY_FONT = "Calibri"
-CODE_FONT = "Consolas"
-MATH_FONT = "Cambria Math"
+BODY_FONT = "Times New Roman"
+CODE_FONT = "Times New Roman"
+MATH_FONT = "Times New Roman"
 CONTENT_W = 16.6  # cm
 
 
@@ -195,7 +189,7 @@ def set_run_font(run, name):
 TOKEN_RE = re.compile(r"(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*)")
 
 
-def add_inline(paragraph, text, size=10.5, color=TEXT, bold=False, italic=False):
+def add_inline(paragraph, text, size=11.0, color=TEXT, bold=False, italic=False):
     pos = 0
     for m in TOKEN_RE.finditer(text):
         if m.start() > pos:
@@ -209,12 +203,11 @@ def add_inline(paragraph, text, size=10.5, color=TEXT, bold=False, italic=False)
         if tok.startswith("`") and tok.endswith("`") and len(tok) >= 2:
             inner = tok[1:-1]
             r = paragraph.add_run(inner)
-            r.font.size = Pt(max(7.0, size - 1.0))
-            r.font.color.rgb = CODE_COLOR
+            r.font.size = Pt(size)
+            r.font.color.rgb = color
             r.bold = bold or None
             r.italic = italic or None
-            set_run_font(r, CODE_FONT)
-            shade_run(r, HEX_CODE)
+            r.font.name = BODY_FONT
         elif tok.startswith("**") and tok.endswith("**"):
             add_inline(paragraph, tok[2:-2], size=size, color=color, bold=True, italic=italic)
         elif tok.startswith("*") and tok.endswith("*"):
@@ -432,8 +425,8 @@ def setup_document():
 
     st = doc.styles["Normal"]
     st.font.name = BODY_FONT
-    st.font.size = Pt(10.5)
-    st.font.color.rgb = TEXT
+    st.font.size = Pt(11)
+    st.font.color.rgb = BLACK
     rpr = st.element.get_or_add_rPr()
     rf = rpr.find(qn("w:rFonts"))
     if rf is None:
@@ -448,12 +441,12 @@ def setup_document():
     lang.set(qn("w:val"), "tr-TR")
     pf = st.paragraph_format
     pf.space_after = Pt(4)
-    pf.line_spacing = 1.13
+    pf.line_spacing = 1.15
 
     specs = {
-        "Heading 1": (15.5, True, BLUE, 16, 6),
-        "Heading 2": (12.5, True, MID_BLUE, 10, 4),
-        "Heading 3": (11.0, True, RGBColor(0x2E, 0x75, 0xB6), 8, 3),
+        "Heading 1": (14.0, True, BLACK, 14, 6),
+        "Heading 2": (12.0, True, BLACK, 10, 4),
+        "Heading 3": (11.5, True, BLACK, 8, 3),
     }
     for name, (size, bold, color, before, after) in specs.items():
         h = doc.styles[name]
@@ -474,35 +467,33 @@ def setup_document():
         h.paragraph_format.keep_with_next = True
         h.paragraph_format.line_spacing = 1.05
 
-    # Üstbilgi / altbilgi (kapak hariç)
+    # Ustbilgi ve altbilgi (kapak haric), duz siyah
     hdr = sec.header.paragraphs[0]
     hdr.text = ""
     hdr.paragraph_format.tab_stops.add_tab_stop(Cm(CONTENT_W), WD_TAB_ALIGNMENT.RIGHT)
-    r = hdr.add_run("BMT317 — Algoritmalar Dönem Projesi")
-    r.font.size = Pt(8)
-    r.font.color.rgb = MUTED
+    r = hdr.add_run("BMT317 Algoritmalar Dönem Projesi")
+    r.font.size = Pt(9)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
     r2 = hdr.add_run("\tİçerik Duyarlı Adaptif Sıkıştırma Motoru")
-    r2.font.size = Pt(8)
-    r2.font.color.rgb = MUTED
+    r2.font.size = Pt(9)
+    r2.font.color.rgb = BLACK
     r2.font.name = BODY_FONT
-    para_border(hdr, "bottom", "D6E2F0", sz=6, space=4)
 
     ftr = sec.footer.paragraphs[0]
     ftr.alignment = WD_ALIGN_PARAGRAPH.CENTER
     ftr.text = ""
     rr = ftr.add_run("Sayfa ")
-    rr.font.size = Pt(8.5)
-    rr.font.color.rgb = MUTED
+    rr.font.size = Pt(9)
+    rr.font.color.rgb = BLACK
     rr.font.name = BODY_FONT
-    add_field(ftr, "PAGE")
+    add_field(ftr, "PAGE", size=9, color=BLACK)
     rr2 = ftr.add_run(" / ")
-    rr2.font.size = Pt(8.5)
-    rr2.font.color.rgb = MUTED
+    rr2.font.size = Pt(9)
+    rr2.font.color.rgb = BLACK
     rr2.font.name = BODY_FONT
-    add_field(ftr, "NUMPAGES")
+    add_field(ftr, "NUMPAGES", size=9, color=BLACK)
 
-    # İlk sayfa üstbilgi/altbilgi boş kalsın
     sec.first_page_header.paragraphs[0].text = ""
     sec.first_page_footer.paragraphs[0].text = ""
     return doc
@@ -519,74 +510,62 @@ def add_spacer(doc, pts=12):
 
 
 def add_cover(doc, team_lines=None):
-    add_spacer(doc, 26)
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_after = Pt(2)
-    r = p.add_run("GAZİ ÜNİVERSİTESİ")
-    r.bold = True
-    r.font.size = Pt(17)
-    r.font.color.rgb = NAVY
-    r.font.name = BODY_FONT
+    add_spacer(doc, 24)
     for txt, size, bold in (
-        ("Teknoloji Fakültesi", 12.5, False),
-        ("Bilgisayar Mühendisliği Bölümü", 12.5, False),
+        ("GAZİ ÜNİVERSİTESİ", 14, True),
+        ("Teknoloji Fakültesi", 12, False),
+        ("Bilgisayar Mühendisliği Bölümü", 12, False),
     ):
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_after = Pt(1)
+        p.paragraph_format.space_after = Pt(2)
         r = p.add_run(txt)
         r.font.size = Pt(size)
         r.bold = bold
-        r.font.color.rgb = MUTED
+        r.font.color.rgb = BLACK
         r.font.name = BODY_FONT
 
-    add_spacer(doc, 28)
+    add_spacer(doc, 36)
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_after = Pt(10)
-    r = p.add_run("BMT317 · ALGORİTMALAR DÖNEM PROJESİ · 2026–2027")
+    p.paragraph_format.space_after = Pt(14)
+    r = p.add_run("BMT317 Algoritmalar Dönem Projesi")
     r.bold = True
-    r.font.size = Pt(10.5)
-    r.font.color.rgb = ACCENT
+    r.font.size = Pt(12)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.line_spacing = 1.05
-    p.paragraph_format.space_after = Pt(12)
-    r = p.add_run("Kısıtlı Bant Genişliği İçin İçerik Duyarlı\nAdaptif Görüntü Sıkıştırma ve\nBit Bütçesi Optimizasyon Motoru")
+    p.paragraph_format.line_spacing = 1.15
+    p.paragraph_format.space_after = Pt(8)
+    r = p.add_run("Kısıtlı Bant Genişliği İçin İçerik Duyarlı Adaptif Görüntü Sıkıştırma ve Bit Bütçesi Optimizasyon Motoru")
     r.bold = True
-    r.font.size = Pt(25)
-    r.font.color.rgb = NAVY
+    r.font.size = Pt(16)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(6)
-    r = p.add_run("Mini-JPEG Codec  ·  Dört Tahsis Algoritması  ·  Gerçek Bit Akışı  ·  Çevrimdışı Dashboard")
-    r.font.size = Pt(11)
-    r.font.color.rgb = MUTED
+    r = p.add_run("Proje Raporu")
+    r.font.size = Pt(12)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
 
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(4)
-    p.paragraph_format.space_after = Pt(16)
-    para_border(p, "bottom", "0EA5E9", sz=18, space=2)
-
-    # Bilgi tablosu
+    add_spacer(doc, 48)
     if not team_lines:
-        team_lines = ["[Öğrenci 1 – Ad Soyad / Öğrenci No]", "[Öğrenci 2 – Ad Soyad / Öğrenci No]"]
+        team_lines = ["[Öğrenci 1 - Ad Soyad / Öğrenci No]", "[Öğrenci 2 - Ad Soyad / Öğrenci No]"]
     info = [
         ("Hazırlayanlar", "\n".join(team_lines)),
         ("Ders Sorumlusu", "Doç. Dr. Adem Tekerek"),
-        ("Ders", "BMT317 – Algoritmalar  (2026–2027 Güz)"),
-        ("Teslim", "Proje Raporu  ·  Aralık 2026"),
+        ("Ders", "BMT317 Algoritmalar (2026-2027 Güz)"),
+        ("Teslim Tarihi", "Aralık 2026"),
     ]
     tbl = doc.add_table(rows=len(info), cols=2)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    no_table_borders(tbl)
+    set_table_borders(tbl, color="000000", sz=4)
     for i, (k, v) in enumerate(info):
         row = tbl.rows[i]
         c0, c1 = row.cells
@@ -595,41 +574,27 @@ def add_cover(doc, team_lines=None):
         for c in (c0, c1):
             set_cell_margins(c, 85, 85, 130, 130)
             c.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        shade_cell(c0, "EEF4FA")
         c0.paragraphs[0].text = ""
         rk = c0.paragraphs[0].add_run(k)
         rk.bold = True
-        rk.font.size = Pt(10.5)
-        rk.font.color.rgb = BLUE
+        rk.font.size = Pt(11)
+        rk.font.color.rgb = BLACK
         rk.font.name = BODY_FONT
         c1.paragraphs[0].text = ""
-        lines = v.split("\n")
-        for j, ln in enumerate(lines):
+        for j, ln in enumerate(v.split("\n")):
             if j > 0:
                 c1.add_paragraph()
             rv = c1.paragraphs[-1].add_run(ln)
-            rv.font.size = Pt(10.5)
-            rv.font.color.rgb = TEXT
+            rv.font.size = Pt(11)
+            rv.font.color.rgb = BLACK
             rv.font.name = BODY_FONT
-        # alt ince çizgi
-        tcPr = row.cells[0]._tc.get_or_add_tcPr()
-        tcPr2 = row.cells[1]._tc.get_or_add_tcPr()
-        for tc in (tcPr, tcPr2):
-            borders = OxmlElement("w:tcBorders")
-            b = OxmlElement("w:bottom")
-            b.set(qn("w:val"), "single")
-            b.set(qn("w:sz"), "4")
-            b.set(qn("w:color"), HEX_BORDER)
-            borders.append(b)
-            tc.append(borders)
 
-    add_spacer(doc, 40)
+    add_spacer(doc, 60)
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(20)
-    r = p.add_run("Gazi Üniversitesi  ·  Teknoloji Fakültesi  ·  Bilgisayar Mühendisliği Bölümü  ·  Aralık 2026")
-    r.font.size = Pt(9)
-    r.font.color.rgb = MUTED
+    r = p.add_run("Gazi Üniversitesi, Teknoloji Fakültesi, Bilgisayar Mühendisliği Bölümü, Aralık 2026")
+    r.font.size = Pt(10)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
     doc.add_page_break()
 
@@ -640,36 +605,30 @@ def add_toc(doc, headings, toc_pages=None):
     p.paragraph_format.space_after = Pt(10)
     r = p.add_run("İçindekiler")
     r.bold = True
-    r.font.size = Pt(19)
-    r.font.color.rgb = BLUE
+    r.font.size = Pt(16)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
-    para_border(p, "bottom", "0EA5E9", sz=12, space=6)
 
     for level, title in headings:
         p = doc.add_paragraph()
         pf = p.paragraph_format
         pf.tab_stops.add_tab_stop(Cm(CONTENT_W), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
-        pf.space_before = Pt(6 if level == 1 else 1)
+        pf.space_before = Pt(5 if level == 1 else 1)
         pf.space_after = Pt(1)
         pf.left_indent = Cm(0 if level == 1 else 0.7)
         pf.line_spacing = 1.05
         page = ""
         if toc_pages:
             page = str(toc_pages.get(title, ""))
-        if level == 1:
-            r = p.add_run(title)
-            r.bold = True
-            r.font.size = Pt(10.8)
-            r.font.color.rgb = BLUE
-        else:
-            r = p.add_run(title)
-            r.font.size = Pt(9.8)
-            r.font.color.rgb = RGBColor(0x37, 0x41, 0x51)
+        r = p.add_run(title)
+        r.bold = (level == 1)
+        r.font.size = Pt(11 if level == 1 else 10.5)
+        r.font.color.rgb = BLACK
         r.font.name = BODY_FONT
         rt = p.add_run("\t" + page)
         rt.bold = (level == 1)
-        rt.font.size = Pt(10.0 if level == 1 else 9.4)
-        rt.font.color.rgb = MUTED if level != 1 else BLUE
+        rt.font.size = Pt(11 if level == 1 else 10.5)
+        rt.font.color.rgb = BLACK
         rt.font.name = BODY_FONT
     doc.add_page_break()
 
@@ -680,20 +639,16 @@ def add_toc(doc, headings, toc_pages=None):
 def add_heading(doc, level, title):
     p = doc.add_paragraph(style="Heading %d" % min(level, 3))
     add_inline_to_heading(p, title, level)
-    if level == 1:
-        para_border(p, "bottom", "D6E2F0", sz=6, space=3)
     return p
 
 
 def add_inline_to_heading(p, text, level):
-    # Başlıklarda kod/backtick varsa düz metne çevir, stili koru
     clean = text.replace("`", "").replace("**", "")
     r = p.add_run(clean)
-    sizes = {1: 15.5, 2: 12.5, 3: 11.0}
-    cols = {1: BLUE, 2: MID_BLUE, 3: RGBColor(0x2E, 0x75, 0xB6)}
+    sizes = {1: 14.0, 2: 12.0, 3: 11.5}
     r.font.size = Pt(sizes.get(level, 11))
     r.bold = True
-    r.font.color.rgb = cols.get(level, BLUE)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
 
 
@@ -701,7 +656,7 @@ def add_para(doc, text):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.space_after = Pt(5)
-    p.paragraph_format.line_spacing = 1.13
+    p.paragraph_format.line_spacing = 1.15
     add_inline(p, text)
     return p
 
@@ -712,57 +667,35 @@ def add_list(doc, items, ordered=False):
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         pf = p.paragraph_format
         pf.left_indent = Cm(0.75)
-        pf.first_line_indent = Cm(-0.45)
+        pf.first_line_indent = Cm(-0.5)
         pf.space_after = Pt(2.5)
-        pf.line_spacing = 1.1
-        r = p.add_run(("%d. " % idx) if ordered else "•  ")
-        r.font.size = Pt(10.5)
+        pf.line_spacing = 1.15
+        r = p.add_run(("%d. " % idx) if ordered else "-  ")
+        r.font.size = Pt(11)
         r.bold = ordered
-        r.font.color.rgb = ACCENT
+        r.font.color.rgb = BLACK
         r.font.name = BODY_FONT
-        add_inline(p, item)
+        add_inline(p, item, size=11)
 
 
 def add_formula(doc, raw):
-    text = latex_to_text(raw)
+    # Rapor metninde formül kullanılmıyor, yine de sade bir paragraf olarak desteklenir.
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(5)
-    p.paragraph_format.space_after = Pt(7)
-    p.paragraph_format.left_indent = Cm(0.6)
-    p.paragraph_format.right_indent = Cm(0.6)
-    p.paragraph_format.line_spacing = 1.1
-    shade_paragraph(p, HEX_FORMULA)
-    para_border(p, "left", "0EA5E9", sz=16, space=6)
-    r = p.add_run(text)
-    r.font.size = Pt(11.5)
-    r.font.color.rgb = BLUE
-    r.italic = False
-    set_run_font(r, MATH_FONT)
+    r = p.add_run(latex_to_text(raw))
+    r.font.size = Pt(11)
+    r.font.color.rgb = BLACK
+    r.font.name = BODY_FONT
 
 
 def add_callout(doc, text):
-    tbl = doc.add_table(rows=1, cols=1)
-    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    tbl.autofit = False
-    cell = tbl.rows[0].cells[0]
-    cell.width = Cm(CONTENT_W)
-    shade_cell(cell, HEX_CALLOUT)
-    set_cell_margins(cell, top=95, bottom=95, left=150, right=150)
-    no_table_borders(tbl)
-    tcPr = cell._tc.get_or_add_tcPr()
-    borders = OxmlElement("w:tcBorders")
-    left = OxmlElement("w:left")
-    left.set(qn("w:val"), "single")
-    left.set(qn("w:sz"), "24")
-    left.set(qn("w:color"), "0EA5E9")
-    borders.append(left)
-    tcPr.append(borders)
-    p = cell.paragraphs[0]
-    p.paragraph_format.space_after = Pt(0)
-    p.paragraph_format.line_spacing = 1.1
-    add_inline(p, text, size=9.8, color=BLUE)
-    add_spacer(doc, 4)
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.left_indent = Cm(0.5)
+    p.paragraph_format.right_indent = Cm(0.5)
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(8)
+    add_inline(p, text, size=10.5)
 
 
 def add_image(doc, caption, rel_path):
@@ -795,8 +728,8 @@ def add_image(doc, caption, rel_path):
     cap.paragraph_format.line_spacing = 1.05
     r = cap.add_run(caption)
     r.italic = True
-    r.font.size = Pt(8.6)
-    r.font.color.rgb = MUTED
+    r.font.size = Pt(9.5)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
 
 
@@ -808,8 +741,8 @@ def add_table_caption(doc, caption):
     p.paragraph_format.line_spacing = 1.05
     r = p.add_run(caption)
     r.bold = True
-    r.font.size = Pt(9.2)
-    r.font.color.rgb = BLUE
+    r.font.size = Pt(10)
+    r.font.color.rgb = BLACK
     r.font.name = BODY_FONT
 
 
@@ -828,13 +761,13 @@ def add_table(doc, headers, rows):
     ncol = len(headers)
     if ncol == 0:
         return
-    size = 8.7
+    size = 9.6
     if ncol >= 9:
-        size = 7.4
+        size = 8.2
     elif ncol >= 7:
-        size = 7.9
+        size = 8.8
     elif ncol >= 5:
-        size = 8.3
+        size = 9.2
     font_size = size
 
     tbl = doc.add_table(rows=1 + len(rows), cols=ncol)
@@ -886,16 +819,12 @@ def add_table(doc, headers, rows):
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.line_spacing = 1.03
             if ri == 0:
-                shade_cell(cell, HEX_HEADER)
                 p.alignment = WD_ALIGN_PARAGRAPH.CENTER if len(_strip_md(headers[ci])) <= 18 else WD_ALIGN_PARAGRAPH.LEFT
                 txt = headers[ci].replace("`", "")
-                # başlıkta ** varsa düzleştir
-                add_inline(p, txt, size=font_size, color=WHITE, bold=True)
+                add_inline(p, txt, size=font_size, color=BLACK, bold=True)
             else:
-                if ri % 2 == 0:
-                    shade_cell(cell, HEX_ALT)
                 p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if numeric_cols[ci] else WD_ALIGN_PARAGRAPH.LEFT
-                add_inline(p, rows[ri - 1][ci], size=font_size, color=TEXT)
+                add_inline(p, rows[ri - 1][ci], size=font_size, color=BLACK)
     # Tablo sonrası boşluk
     sp = doc.add_paragraph()
     sp.paragraph_format.space_after = Pt(0)
@@ -990,7 +919,7 @@ def build(md_text, out_docx, toc_pages=None):
     team_lines = None
     m = re.search(r"\*\*Ekip:\*\*\s*(.+)", md_text)
     if m:
-        parts = [p.strip() for p in re.split(r"\s*·\s*", m.group(1)) if p.strip()]
+        parts = [p.strip() for p in re.split(r"\s*,\s*", m.group(1)) if p.strip()]
         if parts:
             team_lines = parts
     doc = setup_document()
