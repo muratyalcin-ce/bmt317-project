@@ -1,24 +1,35 @@
-"""Mini-JPEG tarzı, kendi yazdığımız blok tabanlı codec (.bmb).
+"""Kendi yazdığımız mini-JPEG codec'i.
 
-Akış (her karo için):
-  RGB -> (isteğe bağlı küçültme) -> YCbCr 4:4:4 -> 8x8 bloklar
-      -> 2B DCT (F = C f C^T) -> Q ile ölçekli kuantizasyon -> zigzag
-      -> sıfır koşusu RLE -> kanonik Huffman -> byte hizalı bit akışı
+Bu dosya bir görüntü karosunu sıkıştırıp tekrar açan adımları içerir. Amaç
+hazır bir JPEG kütüphanesi kullanmak değil, sıkıştırmanın arkasındaki fikirleri
+kendimiz uygulamak ve ölçmek. Bir karo sırasıyla şu adımlardan geçer.
 
-Neden kendi codec'imiz?
-  Yönerge "algoritmaların temel mantığı öğrenciler tarafından kodlanmalı"
-  diyor. Ayrıca gerçek bir .bmb dosyası üretip decoder ile geri açarak
-  ölçüm yapmak demoyu inandırıcı kılıyor. Hazır JPEG kütüphanesi yalnızca
-  harici referans deneyinde kullanılıyor (bkz. benchmark.py).
+Önce renk kanalları parlaklık ve renk farkı kanallarına ayrılır. İnsan gözü
+parlaklıktaki değişimlere renk değişimlerinden daha duyarlıdır. Bu yüzden
+görüntüyü YCbCr biçimine çevirmek sıkıştırmayı kolaylaştırır.
 
-Tasarım kararları:
-  - Huffman tablosu TÜM karolar ve TÜM modlar üzerinden bir kez üretilir
-    (statik). Böylece her mod için aynı tablo geçerli olur ve RD tablosundaki
-    bit sayıları kesindir. Tablo .bmb başlığında saklanır.
-  - Her karo bit akışı byte'a hizalanır. Birkaç bit israf eder ama karo
-    boyutları kesin toplanabilir olur; bütçe garantisi için bilinçli tercih.
-  - Tüm 194 sembole sahte frekans 1 verilir; böylece hiçbir sembolün kodu
-    tanımsız kalmaz ve tablo her görüntüde eksiksiz çalışır.
+Sonra karo 8x8 piksel bloklara bölünür. Her bloğa iki boyutlu DCT uygulanır.
+DCT, bir bloktaki pikselleri frekans bileşenlerine dönüştürür. Doğal
+görüntülerde enerjinin büyük kısmı düşük frekanslarda toplanır. Yüksek
+frekanslar ise genellikle küçük katsayılarla temsil edilir.
+
+Kuantizasyon adımında katsayılar kalite değerine göre yuvarlanır. Buradaki
+amaç gözün fark edemediği küçük ayrıntıları atmaktır. Düşük kalite seçildiğinde
+bölme sayısı büyür ve daha çok katsayı sıfıra yaklaşır. Yüksek kalitede ise
+katsayılar daha hassas korunur.
+
+Zigzag taraması katsayıları düşük frekanstan yüksek frekansa doğru sıraya
+dizer. Böylece sondaki sıfırlar uzun bir kuyruk oluşturur ve run-length
+kodlaması bu kuyruğu kısa sembollerle anlatabilir. Ardından Huffman kodlaması
+sık görülen sembollere kısa kodlar verir. Sonuçta ortaya gerçek bir bit akışı
+çıkar ve bu akış .bmb dosyasına yazılır.
+
+Tasarımımızdaki iki önemli karar:
+1. Huffman tablosu bütün karolar ve modlar için bir kez hazırlanır. Böylece
+   RD tablosundaki bit sayıları kesin olur ve tablo dosyada tek kez taşınır.
+2. Her karonun bit akışı bayt sınırına hizalanır. Bu birkaç bitlik bir kayba
+   yol açar ama karo boyutlarının kesin toplanmasını sağlar. Bütçe garantisi
+   bu sayede kolayca kanıtlanır.
 """
 import heapq
 import math
@@ -27,13 +38,14 @@ import numpy as np
 
 TILE_SIZE = 64
 NSYM = 194
-DC_MAX = 15          # DC kategori sembolleri 0..15
-AC_BASE = 16         # AC sembolleri 16..191: run(0..15) x size(1..11)
+DC_MAX = 15          # DC katsayı farkının bit uzunluğu en fazla 15 olabilir
+AC_BASE = 16         # AC sembolleri 16 ile 191 arasındadır. Her sembol bir sıfır koşusu ve bit uzunluğu taşır.
 EOB = 192
 ZRL = 193
 MAX_AC_SIZE = 11
 
-# Standart JPEG kuantizasyon tabanları (ITU-T T.81, Ek K)
+# JPEG standardındaki klasik kuantizasyon tabloları. Düşük frekanslar daha az,
+# yüksek frekanslar daha çok kırpılır. Kalite değeri bu tabloları ölçekler.
 QUANT_LUMA = np.array([
     [16, 11, 10, 16, 24, 40, 51, 61],
     [12, 12, 14, 19, 26, 58, 60, 55],
@@ -56,7 +68,8 @@ QUANT_CHROMA = np.array([
     [99, 99, 99, 99, 99, 99, 99, 99],
 ], dtype=np.float64)
 
-# Zigzag tarama sırası: tarama indeksi -> satır-major (0..63) indeks
+# Zigzag sırası katsayıları düşük frekanstan yüksek frekansa doğru gezer.
+# Böylece sıfırlar dizinin sonunda toplanır ve RLE daha verimli çalışır.
 ZIGZAG = np.array([
     0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
     12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
@@ -82,7 +95,15 @@ DCT_T = DCT_MAT.T
 # Kuantizasyon tabloları
 # --------------------------------------------------------------------------
 def scaled_quant_table(q, chroma=False):
-    """JPEG kalite Q (1..100) -> ölçekli kuantizasyon tablosu (8x8)."""
+    """JPEG kalite değerini 8x8 kuantizasyon tablosuna çevirir.
+
+    Kalite değeri 1 ile 100 arasında tutulur. Düşük kalite seçildiğinde
+    tablodaki bölenler büyür ve daha çok katsayı sıfıra yaklaşır. Bu da
+    dosyayı küçültürken görüntüde daha çok kayba yol açar. Yüksek kalitede
+    bölenler küçülür ve katsayılar daha hassas korunur. Renk kanalları için
+    ayrı bir tablo kullanılır çünkü insan gözü renk farklarına parlaklık
+    kadar duyarlı değildir.
+    """
     base = QUANT_CHROMA if chroma else QUANT_LUMA
     q = float(min(100, max(1, q)))
     if q < 50:
@@ -101,7 +122,13 @@ def quant_tables_for_q(q):
 # Renk dönüşümü ve yeniden boyutlandırma
 # --------------------------------------------------------------------------
 def rgb_to_ycbcr(rgb):
-    """RGB (0..255, float) -> YCbCr (float). JFIF tam aralık."""
+    """RGB renk değerlerini YCbCr biçimine dönüştürür.
+
+    Y kanalı parlaklığı, Cb ve Cr kanalları ise renk farklarını taşır.
+    Çevrimde JFIF standardındaki katsayılar ve tam aralık kullanılır.
+    Girdi 0 ile 255 arasında ondalıklı değerler içerir. Çıktı da aynı
+    biçimde ondalıklı bir dizi olarak döner.
+    """
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     y = 0.299 * r + 0.587 * g + 0.114 * b
     cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
@@ -118,7 +145,14 @@ def ycbcr_to_rgb(ycc):
 
 
 def downscale_tile(tile, down):
-    """Kutulu (box) ortalama ile 64x64 -> 64/down. down: 1,2,4,8."""
+    """Karoyu kutulu ortalama yöntemiyle küçültür.
+
+    Küçültme çarpanı 1, 2, 4 veya 8 olabilir. Çarpan 1 ise karo olduğu gibi
+    döner. Diğer durumlarda görüntü bloklara ayrılır ve her bloğun ortalama
+    rengi alınır. Örneğin çarpan 4 ise 64x64 bir karo 16x16 boyutuna iner.
+    Küçük çözünürlük seçenekleri az bayt harcar ama çözme sırasında tekrar
+    büyütüldüğü için ayrıntıları kaybeder.
+    """
     if down == 1:
         return np.asarray(tile, dtype=np.float64)
     s = tile.shape[0] // down
@@ -126,9 +160,13 @@ def downscale_tile(tile, down):
 
 
 def upsample_tile(img, target=64):
-    """Bilinear yukarı ölçekleme (s x s -> target x target). Decoder da aynı
-    fonksiyonu kullanır; böylece RD tablosundaki bozulma gerçek decode ile
-    birebir aynı olur."""
+    """Küçük çözünürlükteki karoyu bilinear yöntemle büyütür.
+
+    Bilinear yöntem her yeni pikselin değerini yakındaki dört eski pikselin
+    ağırlıklı ortalamasından bulur. Bu sayede büyütülmüş görüntü basamaklı
+    değil yumuşak görünür. Decoder da aynı fonksiyonu kullandığı için RD
+    tablosundaki bozulma tahmini gerçek çözme sonucuyla birebir uyuşur.
+    """
     s = img.shape[0]
     if s == target:
         return img
@@ -146,32 +184,61 @@ def upsample_tile(img, target=64):
 # DCT + kuantizasyon + yeniden kurma
 # --------------------------------------------------------------------------
 def _to_blocks(plane):
-    """(s,s) -> (n,8,8) blok dizisi (bloklar satır-satır)."""
+    """Tek kanallı bir düzlemi 8x8 bloklara böler.
+
+    Bloklar önce soldan sağa sonra yukarıdan aşağı sırayla dizilir. Dönüş
+    dizisinin şekli blok sayısı x 8 x 8 olur. DCT işlemi her bloğun içinde
+    ayrı ayrı uygulanacağı için bu düzen gereklidir.
+    """
     s = plane.shape[0]
     nb = s // 8
     return plane.reshape(nb, 8, nb, 8).transpose(0, 2, 1, 3).reshape(-1, 8, 8)
 
 
 def _from_blocks(blocks, s):
+    """8x8 blok dizisini yeniden tek bir kare düzleme birleştirir.
+
+    Bu işlem _to_blocks fonksiyonunun tersidir. Bloklar satır ve sütun
+    düzenine geri yerleştirilir ve sonuçta s x s boyutunda bir görüntü
+    düzlemi elde edilir.
+    """
     nb = s // 8
     return blocks.reshape(nb, nb, 8, 8).transpose(0, 2, 1, 3).reshape(s, s)
 
 
 def dct_blocks(blocks):
-    """2B DCT: F = C f C^T (blok dizisi üzerinde vektörize)."""
+    """Bir blok dizisine iki boyutlu DCT uygular.
+
+    Dönüşüm matrisi satırlara ve sütunlara ayrı ayrı uygulanır. Böylece her
+    8x8 bloktaki pikseller frekans katsayılarına çevrilir. İşlem aynı anda
+    bütün bloklar üzerinde yapıldığı için Python döngüsüne göre hızlıdır.
+    """
     return DCT_MAT @ blocks @ DCT_T
 
 
 def idct_blocks(blocks):
+    """DCT katsayılarını ters dönüşümle piksel değerlerine çevirir.
+
+    Kuantizasyon sonrası katsayılar geri çarpıldığında bu fonksiyon devreye
+    girer. Elde edilen değerler hala merkezlenmiş haldedir. Yani gerçek
+    parlaklık için sonradan 128 eklenmesi gerekir.
+    """
     return DCT_T @ blocks @ DCT_MAT
 
 
 def quantize_tile(tile, down, q, tables=None):
-    """Karo -> (3 kanal için zigzag sıralı kuantize katsayılar, küçük boyut).
+    """Bir karoyu sıkıştırmaya hazır kuantize katsayılara çevirir.
 
-    Fz: int16, şekil (n_blok, 64), zigzag taranmış sırada.
+    İşlem sırası şöyledir. Karo önce istenen küçük boyuta indirilir. Sonra
+    RGB değerleri YCbCr biçimine çevrilir ve merkezlenir. Her kanal 8x8
+    bloklara bölünüp DCT uygulanır. Katsayılar kuantizasyon tablosuna
+    bölünüp en yakın tam sayıya yuvarlanır. Son olarak zigzag sırasına
+    dizilir. Dönüş değeri üç kanal için int16 dizilerinden oluşan bir liste
+    ve küçültülmüş karonun kenar uzunluğudur.
     """
-    small = downscale_tile(tile, down)          # float RGB, s x s x 3
+    # Karo önce istenen küçük boyuta indirilir. Renk değerleri ondalıklı kalır ki
+    # yuvarlama kaynaklı ek hata oluşmasın.
+    small = downscale_tile(tile, down)
     s = small.shape[0]
     ycc = rgb_to_ycbcr(small) - 128.0
     if tables is None:
@@ -179,7 +246,8 @@ def quantize_tile(tile, down, q, tables=None):
     elif len(tables) == 2:
         ql, qc = tables
     else:
-        # (luma, chroma, chroma) biçimi de kabul edilir
+        # Kuantizasyon tabloları iki biçimde gelebilir. Tek tablo çifti ya da
+        # parlaklık ve iki renk kanalı için üçlü liste kabul edilir.
         ql, qc = tables[0], tables[1]
     tables_ch = (ql, qc, qc)
     out = []
@@ -187,18 +255,26 @@ def quantize_tile(tile, down, q, tables=None):
         blocks = _to_blocks(ycc[..., ch])
         coeff = dct_blocks(blocks)
         qd = coeff / tables_ch[ch][None, :, :]
-        qz = np.rint(qd).astype(np.int16)       # (n,8,8) satır-major
+        # Katsayılar en yakın tam sayıya yuvarlanır. Buradaki küçük kayıp
+        # kuantizasyonun bilinçli olarak kabul ettiği kayıptır.
+        qz = np.rint(qd).astype(np.int16)
         n = qz.shape[0]
         flat = qz.reshape(n, 64)
-        out.append(flat[:, ZIGZAG].copy())      # zigzag sıralı
+        # Katsayılar zigzag sırasına dizilir ve her kanal ayrı bir dizi olarak
+        # saklanır.
+        out.append(flat[:, ZIGZAG].copy())
     return out, s
 
 
 def reconstruct_from_fz(fz_channels, s, tables, target=TILE_SIZE):
-    """Kuantize katsayılardan (decoder ile aynı yol) RGB karo üretir.
+    """Kuantize katsayılardan RGB karoyu yeniden oluşturur.
 
-    Dönüş: uint8 (target, target, 3). Kuantize katsayılar kayıpsız geri
-    yüklendiği için bu çıktı, gerçek bit akışından decode edilenle aynıdır.
+    Önce zigzag sırası normal kare düzene çevrilir. Ardından katsayılar
+    kuantizasyon tablosuyla çarpılır ve ters DCT uygulanır. Merkezleme
+    için eklenen 128 geri konur. Üç kanal birleştirilip RGB'ye çevrilir.
+    Gerekirse karo tekrar hedef boyuta büyütülür ve değerler 0 ile 255
+    arasına sıkıştırılıp uint8 türüne dönüştürülür. Kuantize katsayılar
+    kayıpsız taşındığı için bu çıktı gerçek bit akışından çözülenle aynıdır.
     """
     ycc = np.zeros((s, s, 3), dtype=np.float64)
     for ch in range(3):
@@ -220,17 +296,25 @@ def reconstruct_from_fz(fz_channels, s, tables, target=TILE_SIZE):
 # Sembol üretimi (RLE) ve Huffman
 # --------------------------------------------------------------------------
 def quantized_to_symbols(fz_channels):
-    """Zigzag kuantize katsayılar -> (semboller, ek bit uzunlukları, ek bit değerleri).
+    """Kuantize katsayıları Huffman kodlamasına uygun sembollere çevirir.
 
-    DC: ardışık bloklar arası fark (kanal başına, karo başında sıfırlanır).
-    AC: sıfır koşusu + sıfır olmayan katsayının bit uzunluğu (JPEG tarzı).
+    Her blokta ilk katsayı DC bileşenidir ve bloklar arasında komşuluk
+    gösterir. Bu yüzden DC değeri doğrudan yazılmaz. Önceki blokla aradaki
+    fark saklanır ve her kanalın başında bu fark sıfırdan başlar. Kalan AC
+    katsayılarında ardışık sıfırlar sayılır. Sıfır koşusu ile sıfır olmayan
+    katsayının bit uzunluğu tek bir sembolde birleştirilir. JPEG'de
+    kullanılan bu yaklaşım uzun sıfır dizilerini çok kısa anlatmamızı sağlar.
+
+    Fonksiyon üç ayrı dizi döndürür. Bunlar semboller, ek bit uzunlukları
+    ve ek bitlerin değerleridir. Üç dizi de aynı uzunluktadır.
     """
     syms = []
     amp_lens = []
     amp_vals = []
 
     def emit(sym, alen=0, aval=0):
-        # üç dizi her zaman paraleldir: her sembol için bir ek-bit kaydı
+        # Sembol, ek bit uzunluğu ve ek bit değeri aynı sırada ilerler. Bir
+        # sembolün ek biti yoksa bu dizilerde sıfır olarak görünür.
         syms.append(sym)
         amp_lens.append(alen)
         amp_vals.append(aval)
@@ -266,7 +350,8 @@ def quantized_to_symbols(fz_channels):
                          a if a > 0 else a + (1 << sz) - 1)
                     zeros = 0
             if last_nonzero < 63:
-                # blok sonunda hâlâ sıfır varsa (veya hiç AC yoksa) EOB
+                # Blok bittiğinde geriye sıfır kaldıysa veya hiç AC katsayısı
+                # yoksa blok sonu sembolü yazılır.
                 emit(EOB)
     return (np.asarray(syms, dtype=np.uint16),
             np.asarray(amp_lens, dtype=np.uint8),
@@ -274,9 +359,16 @@ def quantized_to_symbols(fz_channels):
 
 
 def build_huffman_lengths(freqs, nsym=NSYM):
-    """Kanonik Huffman kod uzunlukları (min-heap ile greedy birleştirme).
+    """Sembol frekanslarından kanonik Huffman kod uzunluklarını üretir.
 
-    Her sembole en az 1 sahte frekans eklenir; tanımsız sembol kalmaz.
+    Huffman ağacı en az kullanılan iki düğümü sürekli birleştirerek kurulur.
+    Öncelik kuyruğu bu birleştirmelerin her zaman en küçük frekanslarla
+    yapılmasını sağlar. Sık görülen semboller ağacın köküne yakın kalır ve
+    kısa kodlar alır. Seyrek görülenler ise uzun kodlarla temsil edilir.
+
+    Her sembole en az bir birim sahte frekans eklenir. Bu sayede o görüntüde
+    hiç geçmeyen bir sembol bile tanımsız kalmaz ve tablo her durumda
+    eksiksiz çalışır. Fonksiyon her sembolün kod uzunluğunu döndürür.
     """
     heap = []
     counter = 0
@@ -284,7 +376,8 @@ def build_huffman_lengths(freqs, nsym=NSYM):
         f = int(freqs[s]) + 1
         heapq.heappush(heap, (f, counter, s))
         counter += 1
-    # Ağaç düğümleri: yaprak -> negatif olmayan sembol; iç düğüm -> (sol, sağ)
+    # Ağaçta yapraklar sembolleri temsil eder. İç düğümler ise iki çocuğunu
+    # bir arada tutar. Küçük frekanslı düğümler önce birleştirilir.
     left = {}
     right = {}
     next_id = nsym
@@ -310,7 +403,14 @@ def build_huffman_lengths(freqs, nsym=NSYM):
 
 
 def canonical_codes(lengths):
-    """Kanonik Huffman kod değerleri (uzunluğa göre sıralı, artan kod)."""
+    """Kod uzunluklarından kanonik Huffman kodlarını hesaplar.
+
+    Semboller önce kod uzunluğuna, aynı uzunluktakiler ise sembol numarasına
+    göre sıralanır. Kodlar bu sırada birer artırılarak verilir ve uzunluk
+    değiştiğinde sola kaydırma yapılır. Böylece kodlar prefix-free kalır.
+    Bu yöntemin güzel yanı decoder'ın ağacı tekrar kurmasına gerek olmamasıdır.
+    Dosyadaki uzunluklar yeterlidir ve aynı kodlar burada yeniden üretilir.
+    """
     n = len(lengths)
     order = sorted(range(n), key=lambda s: (int(lengths[s]), s))
     codes = [0] * n
@@ -326,7 +426,13 @@ def canonical_codes(lengths):
 
 
 def build_decode_table(lengths, codes):
-    """(uzunluk, kod) -> sembol sözlüğü ve en uzun kod uzunluğu."""
+    """Kod uzunluklarını ve değerlerini hızlı bir arama tablosuna çevirir.
+
+    Decoder bit akışını okurken her olası bit dizisi için hangi sembolün
+    karşılık geldiğini bilmek zorundadır. Bu yüzden anahtarı uzunluk ve kod
+    değeri olan bir sözlük hazırlanır. Fonksiyon bu tabloyu ve en uzun kodun
+    kaç bit olduğunu birlikte döndürür.
+    """
     table = {}
     max_len = 1
     for s in range(len(lengths)):
@@ -338,7 +444,14 @@ def build_decode_table(lengths, codes):
 
 
 def symbol_bit_counts(syms, amp_lens, lengths):
-    """Bir karo/mod için kesin bit sayıları (Huffman ve 8 bit sabit kod)."""
+    """Bir karo ve mod için Huffman ile sabit kodun bit sayılarını hesaplar.
+
+    Huffman tarafında her sembolün kod uzunluğu ve ek bit uzunluğu toplanır.
+    Karşılaştırma için aynı sembollerin her biri 8 bit kullanılarak da
+    hesaplanır. İki değer arasındaki fark entropi kodlamasının sağladığı
+    kazancı gösterir. Ek bitler her iki yöntemde de aynı olduğu için bu
+    karşılaştırma yalnızca sembol kodlarını kapsar.
+    """
     lentab = np.asarray(lengths, dtype=np.int64)
     huff_bits = int(lentab[np.asarray(syms, dtype=np.int64)].sum()) + int(np.asarray(amp_lens, dtype=np.int64).sum())
     amp_bits = int(np.asarray(amp_lens, dtype=np.int64).sum())
@@ -348,7 +461,14 @@ def symbol_bit_counts(syms, amp_lens, lengths):
 
 
 def encode_symbol_stream(syms, amp_lens, amp_vals, lengths, codes):
-    """Sembol dizisini byte hizalı Huffman bit akışına yazar."""
+    """Sembolleri bayt sınırına hizalanmış Huffman bit akışına yazar.
+
+    Bitler bir tamsayı tamponunda biriktirilir. Tampon sekiz bite ulaştıkça
+    oluşan bayt çıktıya eklenir. Kodun ardından varsa ek bitler de aynı
+    biçimde yazılır. İşlem sonunda açıkta kalan bitler varsa son bayt
+    sıfırlarla doldurulur. Böylece her karo tam bayt sayısında yer kaplar
+    ve karo boyutları bütçe hesabında kesin olarak toplanabilir.
+    """
     out = bytearray()
     acc = 0
     nbits = 0
@@ -365,7 +485,8 @@ def encode_symbol_stream(syms, amp_lens, amp_vals, lengths, codes):
             while nbits >= 8:
                 nbits -= 8
                 out.append((acc >> nbits) & 0xFF)
-        # acc'yi sadece kalan bitlerle sınırla (büyümeyi önle)
+        # Tamponda yalnızca henüz yazılmamış bitler kalmalıdır. Bu temizlik
+        # sayının gereksiz yere büyümesini engeller.
         if nbits:
             acc &= (1 << nbits) - 1
         else:
@@ -376,7 +497,13 @@ def encode_symbol_stream(syms, amp_lens, amp_vals, lengths, codes):
 
 
 def _decode_symbol(data, bitpos, dec_table, lengths_present, max_len):
-    """Bit akışından tek Huffman sembolü okur. Dönüş: (sembol, yeni_bitpos)."""
+    """Bit akışından tek bir Huffman sembolü okur.
+
+    Bitler soldan sağa tek tek toplanır ve her adımda geçerli bir kod oluşup
+    oluşmadığına bakılır. Oluşan kod arama tablosunda bulunduğunda sembol
+    döndürülür ve okuma konumu güncellenir. Akış beklenmedik biçimde biter
+    ya da geçersiz bir kod oluşursa hata yükseltilir.
+    """
     code = 0
     for ln in range(1, max_len + 1):
         if bitpos >= len(data) * 8:
@@ -393,6 +520,12 @@ def _decode_symbol(data, bitpos, dec_table, lengths_present, max_len):
 
 
 def _read_bits(data, bitpos, n):
+    """Bit akışından istenen sayıda ham bit okur.
+
+    Ek bitler doğrudan katsayı değerinin bir parçası olduğu için burada
+    arama tablosuna bakılmaz. Fonksiyon okunan bitlerden oluşan tamsayıyı
+    ve bit akışındaki yeni konumu birlikte döndürür.
+    """
     val = 0
     for _ in range(n):
         if bitpos >= len(data) * 8:
@@ -404,7 +537,11 @@ def _read_bits(data, bitpos, n):
 
 
 def _sign_extend(val, size):
-    # JPEG tarzı işaret genişletme: küçük yarı negatif değerleri temsil eder
+    # JPEG negatif katsayıları ikiye tümleyen biçiminde saklamaz. Bunun yerine
+    # aynı bit uzunluğundaki pozitif aralığın üst yarısını negatif değerlere
+    # ayırır. Bu yardımcı fonksiyon okunan ham bitleri bu düzenden gerçek
+    # işaretli değere çevirir. Böylece negatif katsayılar da küçük sayılarla
+    # temsil edilebilir.
     if val < (1 << (size - 1)):
         return val - (1 << size) + 1
     return val
@@ -412,7 +549,14 @@ def _sign_extend(val, size):
 
 def decode_tile_from_stream(data, offset, down, tables, dec_table, lengths_present, max_len, target=TILE_SIZE,
                             return_coeffs=False):
-    """Byte hizalı karo akışını çözer. Dönüş: (RGB karo uint8, sonraki_offset)."""
+    """Bayt sınırına hizalanmış bir karo akışını çözer.
+
+    Her renk kanalı için DC farkları geri toplanır ve AC katsayıları sıfır
+    koşularına göre yerlerine yazılır. Bu işlem sonunda kuantize katsayılar
+    elde edilir. Ardından karo RGB biçimine yeniden kurulur. Fonksiyon
+    çözülmüş karoyu ve bir sonraki karonun başladığı bayt konumunu döndürür.
+    İstenirse ara katsayılar da çağırana geri verilir.
+    """
     s = target // down
     nb = (s // 8) * (s // 8)
     bitpos = offset * 8
@@ -461,7 +605,14 @@ def decode_tile_from_stream(data, offset, down, tables, dec_table, lengths_prese
 
 
 def encode_tile_payload(tile, down, q, lengths, codes, tables=None):
-    """Tek karoyu kodlayıp byte hizalı payload döndürür."""
+    """Tek bir karoyu kodlayıp bayt sınırına hizalanmış veri üretir.
+
+    Karonun önce kuantize katsayıları çıkarılır, sonra bu katsayılar
+    sembollere dönüştürülür ve Huffman kodlarıyla bit akışına yazılır.
+    Fonksiyon oluşan bayt dizisini ve hesaplama sırasında elde edilen ara
+    değerleri döndürür. Bu ara değerler RD tablosunu kurarken tekrar
+    kullanıldığı için ikinci kez hesaplanmaz.
+    """
     tt = tables if tables is not None else quant_tables_for_q(q)
     fz, s = quantize_tile(tile, down, q, tt)
     syms, al, av = quantized_to_symbols(fz)
@@ -473,7 +624,7 @@ def encode_tile_payload(tile, down, q, lengths, codes, tables=None):
 # .bmb kapsayıcısı
 # --------------------------------------------------------------------------
 MAGIC = b"BMB1"
-_FIXED_HDR = struct.Struct("<4sBHHBBBB")  # magic, ver, w, h, tile, cols, rows, n_modes
+_FIXED_HDR = struct.Struct("<4sBHHBBBB")  # Dosya imzası, sürüm, boyut, karo ve ızgara bilgisi
 
 
 def bmb_header_size(n_tiles, n_modes):
@@ -482,11 +633,16 @@ def bmb_header_size(n_tiles, n_modes):
 
 def build_bmb(padded_rgb, width, height, tile_size, rows, cols, mode_specs, selection,
               lengths, codes, tile_encoder=None):
-    """Gerçek .bmb dosya baytlarını üretir.
+    """Gerçek .bmb dosyasının baytlarını üretir.
 
-    mode_specs: [(down, q), ...]; selection: karo başına mod indeksi (rows*cols).
-    tile_encoder(tile_rgb, mode_index) -> payload bytes (pipeline tarafından
-    önbellekli sembollerle verilebilir).
+    Dosyanın başında sabit bir başlık bulunur. Bu başlıkta görüntü boyutu,
+    karo ızgarası, mod listesi, Huffman kod uzunlukları ve her karonun
+    seçilen modu yer alır. Başlığın arkasına karoların sıkıştırılmış
+    verileri eklenir. mode_specs listesi her modun küçültme çarpanını ve
+    kalite değerini taşır. selection ise her karo için hangi modun
+    seçildiğini gösterir. tile_encoder verilirse karoların verisi bu
+    fonksiyondan alınır. Böylece daha önce hesaplanan semboller yeniden
+    kullanılabilir ve kodlama hızlanır.
     """
     n_tiles = rows * cols
     n_modes = len(mode_specs)
@@ -504,7 +660,15 @@ def build_bmb(padded_rgb, width, height, tile_size, rows, cols, mode_specs, sele
 
 
 def parse_bmb(data, return_payloads=False):
-    """Kendi ürettiğimiz .bmb dosyasını çözer."""
+    """Kendi ürettiğimiz .bmb dosyasını baştan sona çözer.
+
+    Önce sabit başlık okunur ve dosyanın gerçekten bu biçime ait olduğu
+    doğrulanır. Ardından mod listesi, Huffman uzunlukları ve karo seçimleri
+    okunur. Huffman kodları yalnızca uzunluklardan yeniden hesaplanır. Her
+    karo seçilen moda göre çözülür ve büyük görüntü ızgarasındaki yerine
+    yazılır. Sonunda tamamlanmış görüntü kırpılarak istenen boyuta getirilir.
+    Fonksiyon görüntüyü ve çözme işlemine ait başlık bilgilerini döndürür.
+    """
     if len(data) < _FIXED_HDR.size:
         raise ValueError("Dosya çok kısa")
     magic, ver, width, height, tile_size, cols, rows, n_modes = _FIXED_HDR.unpack_from(data, 0)
@@ -525,7 +689,8 @@ def parse_bmb(data, return_payloads=False):
     codes = canonical_codes(lengths)
     dec_table, max_len = build_decode_table(lengths, codes)
     lengths_present = set(int(x) for x in np.unique(lengths))
-    # mod başına kuantizasyon tabloları ve yeniden kullanılabilir decode verisi
+    # Her modun kuantizasyon tablosu bir kez hazırlanır. Aynı mod birden çok
+    # karoda kullanıldığı için bu tabloları tekrar tekrar hesaplamaya gerek yoktur.
     mode_tables = {}
     for mi, (d, q) in enumerate(mode_specs):
         if (d, q) not in mode_tables:

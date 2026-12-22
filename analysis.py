@@ -1,18 +1,33 @@
-"""İçerik analizi + aday mod merdiveni + gerçek kodlamayla RD tablosu.
+"""Görüntüyü analiz edip her karo için maliyet ve kalite tablosunu çıkarır.
 
-Akış:
-  1) Görüntüyü karo ızgarasına böl (kenarlar kopyalanarak 64'ün katına tamamlanır).
-  2) Karo önem ağırlığı: gradyan enerjisi + yerel varyans + hafif merkez önceliği.
-     w_i = 0.25 + 0.75 * normalize(skor_i)  (taban 0.25 bantlaşmayı önler,
-     tavan 1.0 gürültülü dokunun tüm bütçeyi sömürmesini engeller).
-  3) Aday mod merdiveni: (küçültme çarpanı, kalite Q). Örn. (8,30) = 8x küçült + Q30.
-  4) Her (karo, mod) çifti GERÇEKTEN kodlanır: DCT -> kuantizasyon -> RLE -> sembol.
-     Tüm sembol frekanslarından tek bir statik Huffman tablosu üretilir.
-  5) Her çift için kesin payload baytı, ağırlıklı bozulma D_i(m)=w_i*SSE_i ve
-     ham SSE ölçülür. Bu tablo bütün tahsis yöntemlerine AYNI girdi olur.
+Bu dosya tahsis yöntemlerinden önce gelen hazırlık aşamasını yürütür. Burada
+herhangi bir bütçe kararı verilmez. Sadece seçeneklerin gerçekte ne kadar
+yer kapladığı ve kaliteyi ne kadar düşürdüğü ölçülür.
 
-Neden iki geçişli (two-pass)? Offline çalışıyoruz; önce analiz edip gerçek
-maliyet/bozulma eğrilerini çıkarmak, tahmini bitlerle karar vermekten dürüsttür.
+İlk adım görüntüyü 64x64 karolara bölmektir. Kenarlarda tam karo oluşmazsa
+görüntü kenarından kopyalama yapılır. Ardından her karonun ne kadar önemli
+olduğu hesaplanır. Kenar yoğunluğu keskin ayrıntıları yakalar, doku miktarı
+karmaşık bölgeleri öne çıkarır, merkeze yakınlık ise kompozisyona küçük bir
+öncelik tanır. Bu ölçüler birleştirilirken alt sınır 0.25, üst sınır 1.0
+olarak seçilmiştir. Alt sınır düz alanların tamamen dışarıda kalmasını önler.
+Üst sınır ise gürültülü bir dokunun bütün bütçeyi almasını engeller.
+
+İkinci adım aday modları hazırlamaktır. Bir karo ya tam çözünürlükte ya da
+daha küçük bir çözünürlükte kodlanabilir. Her çözünürlük seçeneği farklı kalite
+değerleriyle eşleştirilir. Küçük çözünürlükte işlenen karo, çözme sırasında
+tekrar büyütülür. Bu nedenle bozulma ölçülürken büyütülmüş hal ile orijinal
+karo karşılaştırılır.
+
+Üçüncü adım gerçek ölçümdür. Her karo ve mod çifti gerçekten codec'ten geçirilir.
+Böylece o seçeneğin kaç bayt tuttuğu ve kaliteyi ne kadar düşürdüğü kesin olarak
+öğrenilir. Elde edilen tablo rate-distortion yani RD tablosu olarak adlandırılır.
+Bu tablo bütün tahsis yöntemlerine aynı biçimde verilir. Böylece yöntemler
+arasındaki karşılaştırma adil olur.
+
+Bu hazırlık iki geçişli çalışmanın ilk aşamasıdır. Dosya tabanlı bir araçta
+önce ölçüp sonra karar vermek için yeterli zamanımız vardır. Tahmini bit
+sayılarıyla karar vermek daha hızlı olurdu ama sonuçların gerçeği yansıtması
+için ölçüm yapmayı tercih ediyoruz.
 """
 import os
 import pickle
@@ -27,9 +42,11 @@ from codec import (
     quant_tables_for_q, encode_tile_payload, parse_bmb, bmb_header_size,
 )
 
-# Aday mod merdiveni: (küçültme çarpanı down, kalite Q)
-# Küçük çözünürlükten yüksek çözünürlüğe doğru "beklenen güç" sırası;
-# inşa sonunda modlar toplam maliyete göre artan sıraya dizilir (uniform BS için).
+# Aday mod listesindeki her çift bir küçültme çarpanı ve bir kalite değerinden oluşur.
+# Örneğin (4, 45) karonun dörtte bir çözünürlükte ve 45 kalitede kodlanması demektir.
+# Modlar başlangıçta beklenen güce göre sıralanır. Tablo çıkarıldıktan sonra ise
+# gerçek toplam maliyete göre yeniden sıralanır. Bu sıralama ikili aramanın
+# doğru çalışması için gereklidir.
 IMAGE_MODES = [(8, 30), (4, 45), (4, 75), (2, 45), (2, 70), (1, 30), (1, 50), (1, 75), (1, 92)]
 VIDEO_MODES = [(8, 30), (4, 40), (4, 70), (2, 45), (2, 75), (1, 35), (1, 65), (1, 90)]
 
@@ -38,7 +55,7 @@ def mode_info(down, q):
     scale = "Tam" if down == 1 else "1/%d" % down
     return {
         "down": int(down), "q": int(q), "scale": scale,
-        "label": "%s · Q%d" % (scale, int(q)),
+        "label": "%s, Q%d" % (scale, int(q)),
         "short": scale,
         "effective_px": [int(TILE_SIZE // down), int(TILE_SIZE // down)],
     }
@@ -53,7 +70,13 @@ def _norm_pct(x, lo_pct=5, hi_pct=95):
 
 
 def compute_weights(padded_rgb, tile_size, rows, cols):
-    """Karo önem haritası (rows, cols) — [0.25, 1.0] aralığında."""
+    """Her karonun önem puanını hesaplar.
+
+Sonuç matrisi satır ve sütun sayısı kadar değer içerir. Puanlar 0.25 ile 1.0
+arasında tutulur. Kenar yoğunluğu, doku varyansı ve merkeze yakınlık ayrı ayrı
+ölçülür. Her ölçü kendi içinde normalize edilir. Böylece biri diğerine baskın
+çıkmaz. Sonra ağırlıklı bir toplama yapılır ve puan güvenli bir aralığa taşınır.
+"""
     a = padded_rgb.astype(np.float64)
     gray = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
     gx = np.zeros_like(gray)
@@ -87,7 +110,13 @@ def compute_weights(padded_rgb, tile_size, rows, cols):
 
 
 def pad_to_grid(rgb, tile_size=TILE_SIZE):
-    """Görüntüyü kenar kopyalama ile karo ızgarasının katına tamamlar."""
+    """Görüntüyü karo ızgarasına tamamlar.
+
+Karo boyutu 64 piksel olduğu için genişlik ve yükseklik her zaman 64'ün katı
+olmayabilir. Eksik kalan sağ ve alt kenarlar görüntünün son piksel değerleriyle
+doldurulur. Böylece ızgara tamamlanır ve bütün karolar aynı boyutta olur.
+Çözme aşamasında bu fazlalık tekrar kırpılır.
+"""
     h, w = rgb.shape[:2]
     rows = (h + tile_size - 1) // tile_size
     cols = (w + tile_size - 1) // tile_size
@@ -99,7 +128,14 @@ def pad_to_grid(rgb, tile_size=TILE_SIZE):
 
 
 def build_image_context(rgb, modes=IMAGE_MODES, tile_size=TILE_SIZE, verbose=False):
-    """Görüntüden RD bağlamı üretir. rgb: uint8 (H,W,3)."""
+    """Bir görüntü için tahsise hazır RD bağlamını oluşturur.
+
+Bu fonksiyon görüntüyü karolara böler, önem puanlarını hesaplar ve her karo
+için bütün aday modları gerçekten kodlar. Kodlama sonucunda her seçeneğin
+kaç bayt tuttuğu ve ne kadar bozulma ürettiği kaydedilir. Bütün sembollerin
+frekansları toplanarak tek bir Huffman tablosu hazırlanır. Çıktı sözlüğü
+dashboard ve tahsis yöntemleri tarafından kullanılır.
+"""
     t_start = time.perf_counter()
     height, width = rgb.shape[:2]
     padded, rows, cols = pad_to_grid(rgb, tile_size)
@@ -117,7 +153,9 @@ def build_image_context(rgb, modes=IMAGE_MODES, tile_size=TILE_SIZE, verbose=Fal
         return table_cache[q]
 
     hist = np.zeros(NSYM, dtype=np.int64)
-    store = []  # store[t][m] = (syms, amp_lens, amp_vals, sse)
+    # Her karo ve mod için semboller, ek bitler ve hata toplamı burada saklanır.
+    # Tablo daha sonra Huffman frekanslarını toplamak ve RD değerlerini kurmak için kullanılır.
+    store = []
     for t in range(T):
         r, c = divmod(t, cols)
         tile = padded[r * tile_size:(r + 1) * tile_size, c * tile_size:(c + 1) * tile_size]
@@ -147,8 +185,10 @@ def build_image_context(rgb, modes=IMAGE_MODES, tile_size=TILE_SIZE, verbose=Fal
             sse_arr[t, m] = sse
             nsyms_arr[t, m] = ns
             ampbits_arr[t, m] = ab
-    store = None  # bellekten bırak
-    # Modları toplam payload baytına göre artan sıraya diz (uniform BS sözleşmesi)
+    # Artık ihtiyaç kalmayan geçici listeyi bellekten bırakıyoruz.
+    store = None
+    # Modları toplam payload baytına göre küçükten büyüğe sıralıyoruz. Böylece
+# Uniform yöntemindeki ikili arama toplam maliyetin düzenli arttığını varsayabilir.
     totals = bytes_arr.sum(axis=0)
     order = sorted(range(M), key=lambda m: (int(totals[m]), m))
     modes_sorted = [mode_info(*modes[m]) for m in order]
@@ -179,8 +219,13 @@ def build_image_context(rgb, modes=IMAGE_MODES, tile_size=TILE_SIZE, verbose=Fal
 
 
 def symbols_for_selection(ctx, padded_rgb, selection, verbose=False):
-    """Seçilen modlarla tüm karoları yeniden kodlar; sembol istatistiklerini
-    ve tahmin edilen baytların gerçek kodlamayla aynı olduğunu doğrular."""
+    """Seçilen modlarla karoları yeniden kodlayıp sembol istatistiklerini toplar.
+
+Bu fonksiyon özellikle Huffman ile sabit uzunluklu kod arasındaki farkı
+ölçmek için kullanılır. Aynı zamanda RD tablosunda hesaplanan bayt sayısının
+gerçek kodlamayla aynı çıkıp çıkmadığını doğrular. Böylece ölçüm tablosuna
+güvenebiliriz.
+"""
     tile_size = ctx["tile_size"]
     cols = ctx["cols"]
     T = ctx["n_tiles"]
@@ -218,7 +263,12 @@ def symbols_for_selection(ctx, padded_rgb, selection, verbose=False):
 
 
 def encode_context(ctx, padded_rgb, selection):
-    """Seçilen modlarla gerçek .bmb dosyasını üretir ve tahminle doğrular."""
+    """Seçilen modlarla gerçek .bmb dosyasını üretir ve boyutunu doğrular.
+
+Her karo seçilen modun çözünürlük ve kalite değerleriyle kodlanır. Karoların
+bayt dizileri başlığın arkasına eklenir. Oluşan dosyanın boyutu RD tablosundaki
+tahminle karşılaştırılır. İki değer farklıysa bu bir hata olarak bildirilir.
+"""
     lengths = ctx["huff_lengths"]
     codes = canonical_codes(lengths)
     modes = ctx["modes"]

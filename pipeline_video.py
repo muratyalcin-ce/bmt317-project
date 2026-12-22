@@ -1,24 +1,26 @@
-"""Video modu (offline, kısa klip): intra + skip, zaman/uzay bütçe tahsisi.
+"""Kısa video klipleri için bütçe paylaşımını ve kodlamayı yürütür.
 
-Dürüst sınır: hareket telafisi / inter-frame tahmin YOKTUR. Kareler bağımsız
-intra kodlanır; neredeyse aynı kareler "skip" edilip önceki decode edilmiş
-karenin kopyası kullanılır. Amaç mekanizmayı (içerik-duyarlı bütçe tahsisi)
-göstermektir; AV1/H.264 oranlarıyla yarışmak değildir.
+Bu dosya gerçek bir video codec'i değil, projenin video üzerindeki mantığını
+gösteren çevrimdışı bir düzenek. Kareler tek tek kodlanır. Hareket telafisi
+ve kareler arası artık kodlama yoktur. Amaç bütçenin zaman içinde ve kare
+içindeki karolar arasında nasıl paylaştırıldığını göstermektir.
 
-Akış:
-  1) Kareleri oku (assets/clip.mp4 veya cache/video/src_frames.npy).
-  2) Kare farkı (ortalama mutlak fark) < eşik olan kareleri skip işaretle.
-  3) Normal kareler için karo ağırlıkları + RD tablosu (tüm modlar, gerçek kodlama).
-     Tüm kareler/karolar/modlar üzerinden TEK global statik Huffman tablosu.
-  4) Zamansal bütçe: kare önem skorları (karmaşıklık + hareket, hareketli
-     ortalamayla yumuşatılmış) oranında paylaştırılır; her kareye en az
-     minimum payload garantisi verilir (water-filling).
-  5) Kare içi: Modern = Lagrangian RDO; Uniform baseline = eşit kare payı +
-     kare içinde her karoya aynı mod (binary search).
-  6) Gerçek .bmv bayt akışı üretilir (global başlık + kare başlıkları + karo
-     payload'ları), kendi decoder'ımızla çözülür, metrikler ölçülür.
-  7) İzleme için decode kareler ffmpeg ile H.264 mp4'e yazılır (sadece görüntüleme;
-     ölçülen sıkıştırılmış boyut .bmv bayt akışıdır).
+Çalışma sırası şöyledir. Önce video kareleri okunur. Bir kare önceki kareyle
+neredeyse aynıysa hiç kodlanmaz ve yalnızca bir baytlık atlama işareti alır.
+Buna skip denir. Normal kareler için karo önem puanları ve RD tabloları
+çıkarılır. Bütün kareler aynı Huffman tablosunu kullanır. Böylece dosya
+başlığı tekrar tekrar taşınmaz.
+
+Zamansal bütçe dağıtımında her karenin karmaşıklığına ve hareketine bakılır.
+Bu değerler birkaç karelik hareketli ortalamayla yumuşatılır. Amaç kareden
+kareye ani kalite sıçramalarını önlemektir. Her kareye önce en az bir pay
+ayrılır. Artan bütçe önem puanına göre paylaştırılır ve sonra kare içinde
+Lagrangian RDO ile karolara dağıtılır. Uniform yöntem ise karşılaştırma için
+karelere eşit bütçe verir ve her kareye tek mod uygular.
+
+Gerçek sıkıştırılmış çıktı .bmv uzantılı kendi bit akışımızdır. İzleme
+kolaylığı için ayrıca mp4 kopyası üretilir. Ancak raporda ve ölçümlerde
+kullanılan dosya boyutu her zaman .bmv akışının bayt sayısıdır.
 """
 import json
 import math
@@ -46,7 +48,8 @@ from metrics import psnr, ssim
 VIDEO_CTX_PATH = os.path.join(config.VIDEO_CACHE_DIR, "video_rd.pkl")
 _FRAMES_MEM = None
 
-# Global video başlığı: magic, ver, w, h, fps, n_frames, tile, rows, cols, n_modes
+# Video akışının başında yer alan sabit başlık. Dosya imzası, sürüm, görüntü
+# boyutu, kare hızı, kare sayısı ve karo ızgarası gibi bilgileri taşır.
 V_HDR = struct.Struct("<4sBHHBBBBBB")
 VMAGIC = b"BMV1"
 
@@ -57,7 +60,12 @@ def _ffmpeg_exe():
 
 
 def load_frames():
-    """Klip karelerini uint8 (N,H,W,3) olarak döndürür."""
+    """Klip karelerini bellekte kullanılabilir bir diziye yükler.
+
+Kareler önce hazırlanmış npy dosyasından okunur. Bu dosya yoksa klip ffmpeg
+ile ham RGB karelere ayrılır. Kareler uint8 türünde ve N x H x W x 3
+boyutundadır. Bir kez yüklendikten sonra aynı süreç içinde tekrar okunmaz.
+"""
     global _FRAMES_MEM
     if _FRAMES_MEM is not None:
         return _FRAMES_MEM
@@ -65,7 +73,7 @@ def load_frames():
     if os.path.exists(npy):
         _FRAMES_MEM = np.load(npy)
         return _FRAMES_MEM
-    # mp4'ten ffmpeg rawvideo ile oku
+    # Hazır npy dosyası bulunamazsa klibi ffmpeg ile ham RGB kareler halinde okuyoruz.
     v = config.VIDEO
     path = os.path.join(config.ASSET_DIR, v["file"])
     cmd = [_ffmpeg_exe(), "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
@@ -117,7 +125,15 @@ def _pad_gradient_mean(frame):
 
 
 def build_video_context(force=False, verbose=False):
-    """Tüm normal kareler için RD tablosu + global Huffman + zamansal skorlar."""
+    """Video için gereken bütün ölçüm verilerini hazırlar.
+
+Normal karelerin her biri için karo ağırlıkları ve RD tabloları çıkarılır.
+Bütün karelerin sembolleri tek bir frekans tablosunda toplanır. Böylece
+video boyunca aynı Huffman kodları kullanılır. Ayrıca karelerin karmaşıklık
+ve hareket değerleri hesaplanır. Bu değerler hareketli ortalamayla yumuşatılıp
+zamansal bütçe paylaşımına hazır hale getirilir. Sonuçlar diskteki bir pickle
+dosyasında saklanır ki demo sırasında tekrar hesaplanmasın.
+"""
     if not force and os.path.exists(VIDEO_CTX_PATH):
         with open(VIDEO_CTX_PATH, "rb") as f:
             return pickle.load(f)
@@ -176,7 +192,7 @@ def build_video_context(force=False, verbose=False):
         if verbose:
             print("  [video] kare %d/%d analiz edildi (%.1f sn)" % (i + 1, N, time.perf_counter() - t0))
     lengths = build_huffman_lengths(hist)
-    # Baytları ve SSE'leri hesapla
+    # Her karo ve mod için Huffman kod uzunluklarına göre kesin bayt sayısı ve hata hesaplanır.
     totals = np.zeros(M, dtype=np.int64)
     for i in normal:
         fstore = store[i]
@@ -192,7 +208,7 @@ def build_video_context(force=False, verbose=False):
         frame_meta[i]["SSE"] = sa
         totals += ba.sum(axis=0)
     store = None
-    # Modları toplam bayta göre artan sırayla diz (uniform binary search için)
+    # Modları toplam bayta göre küçükten büyüğe sıralıyoruz. Uniform yönteminin ikili araması bu sıraya güvenir.
     order = sorted(range(M), key=lambda m: (int(totals[m]), m))
     modes_sorted = [mode_info(*VIDEO_MODES[m]) for m in order]
     for k, md in enumerate(modes_sorted):
@@ -203,7 +219,8 @@ def build_video_context(force=False, verbose=False):
         frame_meta[i]["bytes"] = ba
         frame_meta[i]["D"] = sa * frame_meta[i]["weights"].ravel()[:, None]
         frame_meta[i]["SSE"] = sa
-    # Zamansal skor: karmaşıklık + hareket, 5 karelik hareketli ortalama ile yumuşatma
+    # Bir karenin önemini karmaşıklığı ve hareketi belirler. Değerleri 5 karelik
+# hareketli ortalamayla yumuşatıyoruz. Böylece bütçe ani iniş çıkış yapmaz.
     comp_n = _norm01(np.array(complexity))
     mot_n = _norm01(np.array(diffs))
     raw_score = 0.5 * comp_n + 0.5 * mot_n
@@ -212,7 +229,7 @@ def build_video_context(force=False, verbose=False):
     s_min, s_max = float(smooth[norm_idx].min()), float(smooth[norm_idx].max())
     imp_norm = (smooth[norm_idx] - s_min) / (s_max - s_min) if s_max - s_min > 1e-9 else np.zeros(len(normal))
     importance = 0.35 + 0.65 * imp_norm
-    # Global başlık: 15 + 2*M + 194 + ceil(N/8)
+    # Global başlık sabit alanlar, mod tablosu, Huffman uzunlukları ve skip bayraklarından oluşur.
     global_header_bytes = V_HDR.size + 2 * M + NSYM + int(math.ceil(N / 8.0))
     normal_frame_header = 1 + T
     skip_frame_header = 1
@@ -238,7 +255,13 @@ def build_video_context(force=False, verbose=False):
 
 
 def _waterfill(scores, total_extra, minimums):
-    """Fazla bütçeyi skor oranında paylaştır; hiçbir kare minimumun altına düşmesin."""
+    """Artık bütçeyi karelerin önem puanına göre paylaştırır.
+
+Her kareye önce en düşük modları kullanabilmesi için gereken minimum pay
+verilir. Kalan bütçe önem puanları oranında dağıtılır. Böylece yüksek puanlı
+kareler daha çok bit alırken hiçbir kare açıkta kalmaz. Fonksiyon her kare
+için ayrılacak toplam bayt miktarını döndürür.
+"""
     n = len(scores)
     scores = np.asarray(scores, dtype=np.float64)
     minimums = np.asarray(minimums, dtype=np.float64)
@@ -255,14 +278,21 @@ def _waterfill(scores, total_extra, minimums):
             remaining = 0.0
             break
         shares = remaining * scores[active] / wsum
-        # Herhangi bir kare doygun değil (üst sınır yok); tek turda biter
+        # Karelerin alabileceği bir üst sınır tanımlamadığımız için paylaşım tek turda tamamlanır.
         extra[active] += shares
         remaining = 0.0
     return minimums + extra
 
 
 def plan_video_budget(ctx, budget_kb):
-    """Bütçeyi kareler arasında paylaştırır ve iki yöntem için seçimleri üretir."""
+    """Toplam bütçeyi zamana ve karolara iki yöntem için ayrı ayrı dağıtır.
+
+Önce dosya başlıkları ve skip işaretleri için gereken sabit maliyetler bütçeden
+düşülür. Kalan bütçe modern yöntemde kare önem puanlarına göre paylaştırılır.
+Her karenin içinde Lagrangian RDO çalıştırılır. Uniform yöntemde ise bütçe
+normal karelere eşit bölünür ve her karede tek bir mod seçilir. Fonksiyonun
+çıktısı hem kodlama hem de dashboard için gerekli seçim ve bütçe bilgileridir.
+"""
     v = config.VIDEO
     N = ctx["n_frames"]
     T = ctx["n_tiles"]
@@ -273,7 +303,7 @@ def plan_video_budget(ctx, budget_kb):
     skip_cost = n_skip * ctx["skip_frame_header_bytes"]
     normal_hdr = n_normal * ctx["normal_frame_header_bytes"]
     payload_total = int(round(budget_kb * 1024)) - ctx["global_header_bytes"] - skip_cost - normal_hdr
-    # Kare başına minimum payload
+    # Her karenin en ucuz modlarla bile olsa ihtiyaç duyduğu en küçük payload miktarını buluyoruz.
     mins = []
     for i in normal:
         mins.append(int(ctx["frames"][i]["bytes"].min(axis=1).sum()))
@@ -283,7 +313,7 @@ def plan_video_budget(ctx, budget_kb):
             "Bütçe çok düşük: minimum payload %d B, kullanılabilir %d B. En az ~%.1f KB gerekli." %
             (min_needed, payload_total, (min_needed + ctx["global_header_bytes"] + skip_cost + normal_hdr) / 1024.0))
     imp = np.asarray(ctx["importance_normal"], dtype=np.float64)
-    # Modern: zamansal bütçe = minimum + skor oranlı ek; her karede Lagrangian RDO
+    # Modern yöntemde kare bütçesi en az pay ile önem puanına göre eklenen paydan oluşur.
     extra = payload_total - min_needed
     budgets_modern = _waterfill(imp, extra, mins)
     modern_sel = [None] * N
@@ -299,7 +329,7 @@ def plan_video_budget(ctx, budget_kb):
         modern_lam[i] = r["lam"]
         modern_alloc[i] = r["total_cost"]
         modern_plans[i] = r
-    # Uniform baseline: bütçeyi normal karelere EŞİT paylaştır, her karede tek mod (BS)
+    # Uniform karşılaştırma yöntemi bütçeyi karelere eşit böler ve her karede tek mod kullanır.
     uniform_budget = payload_total // max(1, n_normal)
     uniform_sel = [None] * N
     uniform_probe = {}
@@ -335,7 +365,13 @@ def _skip_bitset(skip):
 
 
 def encode_video_stream(ctx, selection_by_frame, mode_specs, lengths, codes, original_frames, verbose=False):
-    """Gerçek .bmv bayt akışını üretir. Dönüş: (stream, frame_bytes_list)."""
+    """Kendi .bmv bit akışımızı üretir.
+
+Akışın başında global başlık bulunur. Ardından her kare için bir işaret gelir.
+Atlanan karelerde yalnızca bu işaret yazılır. Normal karelerde kare başlığı,
+karoların mod indeksleri ve karoların Huffman ile kodlanmış baytları yer alır.
+Dönen ikinci değer her karenin toplam kaç bayt tuttuğunu gösterir.
+"""
     N = ctx["n_frames"]
     T = ctx["n_tiles"]
     ts = ctx["tile_size"]
@@ -387,7 +423,13 @@ def encode_video_stream(ctx, selection_by_frame, mode_specs, lengths, codes, ori
 
 
 def decode_video_stream(stream, verbose=False):
-    """Kendi .bmv akışımızı çözer. Dönüş: (decoded_frames uint8 (N,H,W,3), info)."""
+    """Kendi ürettiğimiz .bmv akışını baştan sona çözer.
+
+Decoder global başlığı okur ve Huffman tablosunu kurar. Her karedeki işarete
+bakar. Kare atlanmışsa önceki çözülmüş kareyi kopyalar. Normal karede ise
+karoların modlarını ve bit akışını okuyup görüntüyü yeniden oluşturur.
+Fonksiyon çözülmüş kareleri ve başlık bilgilerini geri döndürür.
+"""
     magic, ver, width, height, fps, N, ts, rows, cols, M = V_HDR.unpack_from(stream, 0)
     if magic != VMAGIC or ver != 1:
         raise ValueError("Geçersiz .bmv başlığı")
@@ -462,7 +504,12 @@ def _write_frame_jpegs(frames, folder, quality=88):
 
 
 def budget_key(budget_kb):
-    """Tutarlı dosya adı anahtarı: 32 ve 32.0 aynı anahtarı ('32') verir."""
+    """Bütçe değerini dosya adında kullanılacak sabit bir anahtara çevirir.
+
+Aynı bütçe bazen 32 bazen 32.0 olarak gelebilir. İki değer için de aynı
+dosya adının kullanılması gerekir. Bu fonksiyon tam sayı olan değerleri
+noktasız yazar. Küsuratlı değerlerde nokta yerine p harfi kullanılır.
+"""
     b = float(budget_kb)
     if abs(b - round(b)) < 1e-9:
         return str(int(round(b)))
@@ -474,7 +521,13 @@ def video_result_path(budget_kb):
 
 
 def run_video_budget(budget_kb, verbose=False, use_cache=True):
-    """Verilen bütçe için iki yöntemi de çalıştırır, sonucu diske yazar."""
+    """Bir video bütçesi için Uniform ve Modern yöntemlerini çalıştırır.
+
+Her yöntem için gerçek bit akışı üretilir, çözülür ve kare kare PSNR ve SSIM
+değerleri ölçülür. İzleme kolaylığı için çözülmüş kareler mp4 dosyasına ve
+JPEG karelere de yazılır. Bütün sonuçlar daha sonra dashboardun okuyacağı bir
+JSON dosyasında saklanır.
+"""
     if use_cache:
         path = video_result_path(budget_kb)
         if os.path.exists(path):
@@ -539,7 +592,7 @@ def run_video_budget(budget_kb, verbose=False, use_cache=True):
         t0 = time.perf_counter()
         decoded, dinfo = decode_video_stream(stream)
         decode_ms = (time.perf_counter() - t0) * 1000.0
-        # Metrikler (orijinal boyutlu kareler)
+        # Kalite metrikleri kırpılmış orijinal kare boyutunda hesaplanır.
         frame_infos = []
         psnrs = []
         ssims = []
@@ -558,12 +611,12 @@ def run_video_budget(budget_kb, verbose=False, use_cache=True):
                 "modes": None if sel_i is None else [int(x) for x in sel_i],
                 "image_url": "%s/%s_%s/f_%02d.jpg" % (frame_url_prefix, method_key, budget_key(budget_kb), i),
             })
-        # mp4 + kare JPEG'leri (izleme amaçlı)
+        # mp4 ve JPEG kareler yalnızca sonucu izlemek için üretilir. Ölçülen boyut .bmv dosyasıdır.
         key = budget_key(budget_kb)
         mp4_path = os.path.join(config.VIDEO_CACHE_DIR, "%s_%s.mp4" % (method_key, key))
         write_mp4(decoded, mp4_path, fps=ctx["fps"])
         _write_frame_jpegs(decoded, os.path.join(config.VIDEO_CACHE_DIR, "frames", "%s_%s" % (method_key, key)))
-        # .bmv akışını da gerçek çıktı olarak sakla
+        # Sıkıştırılmış asıl çıktı olan .bmv bit akışını da diskte saklıyoruz.
         with open(os.path.join(config.VIDEO_CACHE_DIR, "%s_%s.bmv" % (method_key, key)), "wb") as f:
             f.write(stream)
         entry = {

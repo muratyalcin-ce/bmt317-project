@@ -1,4 +1,10 @@
-"""Codec + metrik testleri (çalıştırma: python3 tests/test_codec.py)."""
+"""Codec ve kalite metriklerinin doğruluğunu sınayan testler.
+
+Burada Huffman kodlarının geçerli olduğu, bir karonun kodlanıp çözüldüğünde
+aynı katsayıları geri verdiği ve .bmb dosya yapısının doğru kurulduğu kontrol
+edilir. Metriklerin de bilinen temel özellikleri sağlaması beklenir. Testleri
+çalıştırmak için python3 tests/test_codec.py komutunu kullanabilirsiniz.
+"""
 import os
 import sys
 import numpy as np

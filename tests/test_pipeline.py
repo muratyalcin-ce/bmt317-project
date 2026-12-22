@@ -1,6 +1,10 @@
-"""Uçtan uca pipeline testleri (çalıştırma: python3 tests/test_pipeline.py).
+"""Görsel ve video akışının baştan sona doğruluğunu sınayan testler.
 
-Not: İlk çalıştırmada RD bağlamı cache/rd altında yoksa inşa edilir (~1 sn).
+Testler gerçek .bmb ve .bmv dosyalarının bütçeyi aşmadığını, ölçülen kalite
+değerlerinin tutarlı olduğunu ve içerik duyarlı yöntemlerin Uniform yönteme
+göre daha iyi sonuç verdiğini kontrol eder. İlk çalıştırmada RD bağlamı
+cache klasöründe yoksa bir kez hesaplanır. Testleri çalıştırmak için
+python3 tests/test_pipeline.py komutunu kullanabilirsiniz.
 """
 import json
 import os

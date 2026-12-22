@@ -1,21 +1,41 @@
-"""Bit bütçesi tahsisçileri — aynı alt problem için 4 yöntem.
+"""Bit bütçesini karolara dağıtan dört tahsis yöntemi.
 
-Girdi sözleşmesi (hepsi aynı):
-    costs : (T, M) int   — karo i'nin mod m'yi kodlamak için gereken PAYLOAD baytı
-    dists : (T, M) float — karo i'nin mod m'deki AĞIRLIKLI bozulması D_i(m) = w_i * SSE_i(m)
-    budget: int          — payload için kullanılabilir bayt (başlık düşülmüş)
+Elimizde T tane karo ve her karo için L tane aday mod vardır. Bir karonun
+bir modu seçildiğinde iki şey olur. O mod kadar bayt harcanır ve karşılığında
+bir miktar kalite kaybı yaşanır. Amacımız toplam bayt bütçesini aşmadan toplam
+kalite kaybını olabildiğince küçültmektir. Bu dosyadaki bütün yöntemler aynı
+maliyet ve bozulma tablosunu kullanır. Böylece yöntemler arasındaki fark
+yalnızca karar verme biçimlerinden kaynaklanır.
 
-Dönüş: seçilen mod indeksleri (T,) ve gerçekleşen toplam maliyet/bozulma.
+Girdiler bütün yöntemlerde aynıdır:
+    costs  iki boyutlu bir dizidir. Her satır bir karoyu, her sütun bir modu
+           temsil eder. Değer o karonun o modda kaç bayt harcadığıdır.
+    dists  yine aynı boyuttadır. Değer o karonun o modda ne kadar bozulduğudur.
+           Bozulma, karonun önem puanıyla çarpıldığı için ağırlıklı bir değerdir.
+    budget karoların kodlanması için kullanılabilen toplam bayt miktarıdır.
+           Dosya başlığı bu miktardan önceden düşülmüştür.
 
-Yöntemler:
-  1) uniform_bs      : tüm karolara aynı mod; uygun en yüksek mod binary search ile.
-                       Arama yaklaşımı, T * log L (mod sırası toplam maliyete göre artan).
-  2) greedy          : en düşük moddan başla, max-heap ile "bit başına kazanç"
-                       oranı en yüksek yükseltmeyi yap. Açgözlü yaklaşım, O(T L log T).
-  3) lagrangian      : her karo için alt dışbükey zarf + Lagrange çarpanı lambda.
-                       RDO yaklaşımı, ~O(T L K), K = lambda denemesi (~55).
-  4) dp_reference    : çoktan seçmeli knapsack DP (referans optimal).
-                       Dinamik programlama, O(T * B_units * L), pseudo-polynomial.
+Dört yöntem şunlardır:
+
+1. Uniform ve Binary Search: Bütün karolara aynı modu verir. Modlar maliyete
+   göre sıralı olduğu için bütçeye uyan en yüksek modu ikili aramayla bulur.
+   İçerikten habersiz olduğu için yalnızca karşılaştırma amacıyla kullanılır.
+
+2. Greedy: Her karo en ucuz modda başlar. Her adımda eklenen bayt başına en
+   çok kazancı getiren yükseltme seçilir. Bu seçim için öncelik kuyruğu kullanılır.
+   Hızlıdır ama yükseltmeler birbirine bağlı olduğu için her zaman en iyi sonucu
+   bulamaz.
+
+3. Lagrangian RDO: Her karo için maliyet ve bozulma noktalarından dışbükey bir
+   zarf çıkarılır. Lambda değeri bitin fiyatı gibi düşünülür. Lambda büyükse
+   daha az bit harcanır, küçükse daha çok kaliteye izin verilir. Bütçeye uyan
+   en küçük lambda değeri ikili aramayla bulunur. Modern codec'lerin kullandığı
+   yaklaşıma en yakın yöntem budur.
+
+4. DP Referansı: Bütçe küçük birimlere bölünür ve her karo için en düşük
+   bozulmayı veren tablo doldurulur. Bu yöntem gerçek görselde tam optimal
+   sonucu verir. Ancak tablo boyutu karo sayısı ve bütçe birimi sayısıyla
+   büyüdüğü için büyük problemlerde belleği zorlar.
 """
 import heapq
 import math
@@ -26,25 +46,29 @@ INF = 1e300
 
 
 def adaptive_dp_unit(payload_budget, max_units=220000):
-    """Gerçek görsel DP'si için birim boyutu.
+    """Dinamik programlamada kullanılacak bütçe birimini seçer.
 
-    Varsayılan üst sınır 220.000 durumdur: ~220 KB'a kadar payload bütçesinde
-    birim 1 bayt kalır, yani DP gerçek bayt bütçesi üzerinde tam optimal
-    çalışır. Daha büyük bütçelerde birim yükselir; böylece bellek ve süre
-    sınırlı kalır. Sentetik ölçeklenebilirlik deneyi birimi açıkça 64 B verir.
+    DP tablosunun boyutu bütçenin kaç birime bölündüğüne bağlıdır. Küçük
+    birim daha ince bir çözüm verir ama tabloyu büyütür. Varsayılan üst sınır
+    220.000 durumdur. Bu sınırın altındaki bütçelerde birim 1 bayt kalır ve
+    yöntem gerçek bayt bütçesi üzerinde tam optimal çalışır. Bütçe büyüdükçe
+    birim de büyür. Böylece bellek ve süre makul sınırlarda tutulur.
+    Sentetik ölçeklenebilirlik deneyinde birim ayrıca 64 bayt olarak verilir.
     """
     return max(1, int(math.ceil(max(1, payload_budget) / float(max_units))))
 
 
 # --------------------------------------------------------------------------
-# 1) Uniform + Binary Search
+# 1. yöntem: bütün karolara aynı modu veren Uniform ve Binary Search
 # --------------------------------------------------------------------------
 def uniform_bs(costs, dists, budget):
     costs = np.asarray(costs)
     dists = np.asarray(dists, dtype=np.float64)
     T, M = costs.shape
-    # Mod sütunlarının toplam maliyeti artan sırada olmalı (sözleşme).
-    # Binary search: her probe O(T), toplam O(T log M).
+    # Bu yöntem mod sütunlarının toplam maliyetine göre küçükten büyüğe
+    # sıralı olduğunu varsayar. Her denemede bütün karoların maliyetini
+    # topladığımız için tek bir arama adımı O(T) sürer. Toplamda log M kadar
+    # deneme yapılır.
     lo, hi, best = 0, M - 1, -1
     probes = 0
     while lo <= hi:
@@ -58,7 +82,9 @@ def uniform_bs(costs, dists, budget):
             hi = mid - 1
     exceeded = best < 0
     if exceeded:
-        best = 0  # en düşük mod; bütçe yetersiz (çağıran uyarı bayrağını gösterir)
+        # En düşük mod bile bütçeye sığmıyorsa yine de en düşük modu seçiyoruz.
+        # Çağıran taraf exceeded bayrağına bakarak bütçenin yetersiz olduğunu anlar.
+        best = 0
     sel = np.full(T, best, dtype=np.int64)
     total_cost = int(costs[:, best].sum())
     total_dist = float(dists[:, best].sum())
@@ -69,10 +95,17 @@ def uniform_bs(costs, dists, budget):
 
 
 # --------------------------------------------------------------------------
-# 2) Greedy artımlı tahsis (max-heap)
+# 2. yöntem: her adımda en kazançlı yükseltmeyi seçen Greedy yaklaşımı
 # --------------------------------------------------------------------------
 def _build_tile_chains(costs, dists):
-    """Her karo için maliyeti artan, bozulması kesin azalan aday zinciri."""
+    """Her karo için anlamlı yükseltme basamaklarını sıraya dizer.
+
+Bir karonun modları maliyete göre sıralanır. Yalnızca maliyeti artarken
+bozulmayı azaltan seçenekler zincire alınır. Aynı maliyete sahip iki moddan
+daha iyi kaliteyi veren tercih edilir. Daha pahalı olduğu halde kaliteyi
+kötüleştiren modlar hiçbir zaman işe yaramaz. Greedy bu zincirde basamak
+basamak ilerler.
+"""
     T, M = costs.shape
     chains = []
     for t in range(T):
@@ -89,7 +122,8 @@ def _build_tile_chains(costs, dists):
             elif r > last_r and d < last_d:
                 chain.append(m)
                 last_r, last_d = r, d
-            # aynı maliyet ya da daha kötü bozulma: domine, zincire girmez
+            # Aynı maliyete daha kötü kalite veren ya da daha pahalı olmasına
+            # rağmen daha iyi olmayan seçenekler zincire eklenmez.
         chains.append(chain)
     return chains
 
@@ -129,7 +163,8 @@ def greedy(costs, dists, budget, record_steps=True):
         if delta <= 0 or gain <= 0:
             continue
         if total_cost + delta > budget:
-            # Oranı en yüksek yükseltme bütçeye sığmıyor: açgözlü durur.
+            # Sıradaki en kazançlı yükseltme bile bütçeye sığmıyorsa Greedy
+            # daha ucuz seçeneklere bakmaz ve burada durur.
             break
         sel[t] = nxt
         level[t] = lv + 1
@@ -157,14 +192,20 @@ def greedy(costs, dists, budget, record_steps=True):
 
 
 # --------------------------------------------------------------------------
-# 3) Lagrangian RDO (alt dışbükey zarf + lambda binary search)
+# 3. yöntem: dışbükey zarf ve lambda değerine dayanan Lagrangian RDO
 # --------------------------------------------------------------------------
 def lower_convex_hull(costs_row, dists_row):
-    """Bir karonun (R, D) noktalarından alt dışbükey zarf.
+    """Bir karonun maliyet ve bozulma noktalarından alt dışbükey zarfı çıkarır.
 
-    Dönüş: (zarf üzerindeki mod indeksleri, R listesi, D listesi)
-    Mantık: artan R'de D kesin azalan (domine olmayan) noktaları seç;
-    ardından eğimlerin kesin arttığı alt dışbükey zinciri stack ile kur.
+    Grafikte her mod bir noktadır. Yatay eksen maliyeti, dikey eksen bozulmayı
+    gösterir. Daha pahalı olduğu halde daha kötü kalite veren noktalar baştan
+    elenir. Kalan noktalar arasından da iki nokta arasındaki doğrunun üstünde
+    kalanlar çıkarılır. Böylece zarfın üzerinde kalan az sayıda nokta, lambda
+    değeri değiştikçe gerçekten seçilebilecek modları temsil eder. Bu işlem
+    bir yığın kullanılarak doğrusal zamanda yapılabilir.
+
+    Fonksiyon zarf üzerindeki mod indekslerini, maliyetlerini ve bozulmalarını
+    ayrı listeler halinde döndürür.
     """
     m = len(costs_row)
     order = sorted(range(m), key=lambda k: (int(costs_row[k]), float(dists_row[k]), k))
@@ -174,7 +215,8 @@ def lower_convex_hull(costs_row, dists_row):
         r = int(costs_row[k])
         d = float(dists_row[k])
         if pts and r == pts[-1][1]:
-            # aynı R: daha düşük D'li olanı tut (sıralama gereği ilk en iyisi)
+            # Aynı maliyete sahip birden çok mod varsa ilk sıradaki en düşük
+            # bozulmayı verendir. Diğerleri bu yüzden elenir.
             continue
         if best_d is None or d < best_d - 1e-12:
             pts.append((k, r, d))
@@ -185,7 +227,8 @@ def lower_convex_hull(costs_row, dists_row):
             _, r1, d1 = hull[-2]
             _, r2, d2 = hull[-1]
             _, r3, d3 = p
-            # eğim(1,2) >= eğim(2,3) ise orta nokta dışbükey zarfın üstünde kalır
+            # Orta nokta iki komşusunu birleştiren doğrunun üstünde kalıyorsa
+            # dışbükey zarfın parçası olamaz. Bu durumda yığından çıkarılır.
             if (d2 - d1) * (r3 - r2) >= (d3 - d2) * (r2 - r1):
                 hull.pop()
             else:
@@ -198,6 +241,11 @@ def lower_convex_hull(costs_row, dists_row):
 
 
 def build_hulls(costs, dists):
+    """Bütün karolar için dışbükey zarfları hesaplar.
+
+    Dashboard aynı zarfları birden çok bütçe için tekrar tekrar kullanır.
+    Bu yüzden zarfları bir kez hesaplayıp çağırana geri döndürüyoruz.
+    """
     T = costs.shape[0]
     hulls = []
     for t in range(T):
@@ -206,6 +254,15 @@ def build_hulls(costs, dists):
 
 
 def lagrangian(costs, dists, budget, max_iter=55, return_hulls=False, hull_cache=None):
+    """Lagrangian gevşetmesi ve lambda aramasıyla bütçeyi dağıtır.
+
+    Lambda değeri bitin fiyatı gibi çalışır. Küçük bir lambda değerinde daha
+    çok bit harcanır ve kalite yükselir. Lambda büyüdükçe seçilen modlar
+    ucuzlar ve toplam maliyet azalır. Bu yüzden bütçeyi aşmayan en küçük
+    lambda değerini ikili aramayla bulmak mümkündür. Arama sonunda hala boşta
+    bütçe kalırsa zarf üzerindeki sonraki noktalara küçük bir Greedy tamamlama
+    yapılır. Böylece hem hızlı hem de bütçeyi iyi kullanan bir sonuç elde edilir.
+    """
     costs = np.asarray(costs)
     dists = np.asarray(dists, dtype=np.float64)
     T, M = costs.shape
@@ -222,7 +279,8 @@ def lagrangian(costs, dists, budget, max_iter=55, return_hulls=False, hull_cache
         h_mode[t, :k] = modes
         h_cost[t, :k] = rs
         h_dist[t, :k] = ds
-    # En düşük maliyetli zarf noktası (lambda -> sonsuz)
+    # Lambda sonsuza giderken her karo zarfın en ucuz noktasını seçer. Bu
+    # durumda bile bütçe aşılıyorsa problemin bu bütçeyle çözümü yoktur.
     base_idx = np.zeros(T, dtype=np.int64)
     base_cost = int(h_cost[rows, base_idx].sum())
     if base_cost > budget:
@@ -239,14 +297,17 @@ def lagrangian(costs, dists, budget, max_iter=55, return_hulls=False, hull_cache
         nonlocal evals
         evals += 1
         obj = h_dist + lam * h_cost
-        idx = np.argmin(obj, axis=1)  # eşitlikte daha düşük maliyetli (önceki) seçilir
+        # Her karo için D + lambda * R değerini en küçük yapan zarf noktası seçilir.
+        # İki nokta aynı değeri verirse sıralamadaki ilk nokta yani daha ucuz olan kalır.
+        idx = np.argmin(obj, axis=1)
         c = int(h_cost[rows, idx].sum())
         d = float(h_dist[rows, idx].sum())
         return idx, c, d
 
     idx0, c0, d0 = evaluate(0.0)
     if c0 <= budget:
-        # Tüm bütçe en yüksek kaliteye yetiyor: lambda = 0
+        # Lambda sıfır olduğunda yalnızca bozulmaya bakılır. Bu seçim bütçeye
+        # sığıyorsa ek bir aramaya gerek kalmaz.
         lam = 0.0
         cur_idx, total_cost, total_dist = idx0, c0, d0
         iterations = 0
@@ -272,7 +333,9 @@ def lagrangian(costs, dists, budget, max_iter=55, return_hulls=False, hull_cache
         lam = hi_l
         cur_idx, total_cost, total_dist = evaluate(lam)
     sel = h_mode[rows, cur_idx].copy()
-    # Kalan bütçe için zarf üzerindeki sonraki noktalarla küçük greedy tamamlama
+    # İkili arama bazen bütçenin bir kısmını boşta bırakabilir. Kalan miktarı
+    # zarf üzerindeki bir sonraki noktalarla değerlendirmek için küçük bir
+    # Greedy tamamlama yapıyoruz.
     completion = 0
     if total_cost < budget:
         heap = []
@@ -316,14 +379,19 @@ def lagrangian(costs, dists, budget, max_iter=55, return_hulls=False, hull_cache
 
 
 # --------------------------------------------------------------------------
-# 4) Referans: Multiple-Choice Knapsack DP (pseudo-polynomial)
+# 4. yöntem: referans olarak kullanılan çoktan seçmeli knapsack DP
 # --------------------------------------------------------------------------
 def dp_reference(costs, dists, budget, unit=64, time_limit=None, memory_limit_mb=200):
-    """Çoktan seçmeli knapsack DP.
+    """Çoktan seçmeli knapsack problemini dinamik programlamayla çözer.
 
-    Maliyetler yukarı yuvarlanır: c_u = ceil(c / unit). Bütçe birimi B_u =
-    floor(budget / unit). Böylece seçilen çözümün GERÇEK bayt toplamı her
-    zaman bütçeyi aşmaz (muhafazakâr yuvarlama).
+    Her karodan tam olarak bir mod seçmemiz gerekir. Bu yüzden problem
+    literatürde çoktan seçmeli knapsack olarak bilinir. Bütçeyi küçük
+    birimlere böleriz. Bir karonun maliyeti yukarı yuvarlanarak kaç birim
+    tuttuğu hesaplanır. Yukarı yuvarlama sayesinde seçilen çözümün gerçek
+    bayt toplamı her zaman bütçeyi aşmaz. Tablo satır satır doldurulur ve
+    sonunda seçimler geriye doğru izlenir. Yöntem bu birim yüzünden
+    pseudo-polynomial kabul edilir. Bütçe birimi küçüldükçe sonuç iyileşir
+    ama tablo büyür ve bellek ihtiyacı artar.
     """
     t0 = time.perf_counter()
     costs = np.asarray(costs)

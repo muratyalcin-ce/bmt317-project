@@ -1,15 +1,28 @@
-"""Deney motoru: tüm sayıları gerçek çalıştırmalardan üretir, results/experiments.json yazar.
+"""Proje raporundaki deneyleri çalıştırır ve sonuçları JSON olarak kaydeder.
 
-Deneyler:
-  A) Ölçeklenebilirlik (sentetik ama gerçekçi RD tabloları):
-     T = 100, 500, 1.000, 5.000, 10.000, 50.000 karo; Greedy / Lagrangian / DP.
-     DP pseudo-polynomial'dir: bellek veya süre sınırına takılırsa dürüstçe
-     "skipped_memory" / "timeout" işaretlenir (uydurma süre yazılmaz).
-  B) Optimalite farkı (gerçek görsel "gece_sokak"): aynı bütçelerde Uniform /
-     Greedy / Lagrangian / DP; WPSNR, PSNR, amaç değeri, bütçe kullanımı ve süre.
-  C) Harici referans: Pillow JPEG kalitesi binary search ile aynı dosya boyutuna
-     eşitlenir; PSNR/SSIM karşılaştırılır (hazır kütüphane yalnızca referans).
-  D) Huffman vs 8-bit sabit kod: aynı sembol akışında kazanılan bit yüzdesi.
+Bu dosyanın amacı ekranda gösterilen sayıları tek bir komutla yeniden
+üretilebilir hale getirmektir. Hiçbir sonuç elle yazılmaz. Her ölçüm gerçek
+bir çalıştırmadan gelir. Süreler birden çok denemenin medyanı olarak alınır.
+Bellek ya da süre sınırına takılan denemeler açıkça işaretlenir.
+
+Dört deney yapılır:
+
+A. Ölçeklenebilirlik: Yapay olarak üretilen karo ve mod tabloları üzerinde
+   Greedy, Lagrangian ve DP yöntemlerinin süreleri karşılaştırılır. Amaç
+   karo sayısı büyüdükçe hangi yöntemin nasıl davrandığını görmektir.
+   Ayrıca küçük ama zor örneklerde Lagrangian ile DP arasındaki kalite farkı
+   ayrıca ölçülür.
+
+B. Optimalite farkı: Gerçek bir görsel üzerinde aynı bütçeler dört yönteme
+   verilir. Kalite, bütçe kullanımı ve süre değerleri yan yana konur.
+
+C. Harici referans: Pillow kütüphanesinin JPEG kodlayıcısı aynı dosya boyutuna
+   getirilir. Kendi codec'imizin kalitesi bu referansla karşılaştırılır.
+   Buradaki amaç dürüst bir kıyas noktası görmektir.
+
+D. Huffman kazancı: Aynı sembol akışı sabit uzunluklu kodla ve Huffman ile
+   ayrı ayrı hesaplanır. Aradaki farkın ne kadarı entropi kodlamasından
+   geliyor sorusuna cevap aranır.
 """
 import io
 import json
@@ -40,9 +53,9 @@ SYN_MEM_LIMIT_MB = 200
 BENCH_BUDGETS_KB = [12, 24, 48, 72, 100, 140, 180]
 TEST_SAMPLE = "gece_sokak"
 
-# Küçük ama "zor" sentetik örnekler: kaba maliyet adımları, dışbükey olmayan
-# kazanç profilleri ve sıkı bütçe. Burada Lagrangian ile DP arasındaki
-# integralite açığı büyük T'ye göre çok daha belirgindir.
+# Küçük ama zor sentetik örnekler. Maliyet adımları kaba, bazı ara modlar
+# dışbükey zarfın dışında ve bütçe sıkı tutulur. Bu sayede Lagrangian ile DP
+# arasındaki fark büyük karo sayılarına göre daha net görülür.
 HARD_CASES = [
     {"name": "zor-1", "T": 16, "seed": 1163, "budget_frac": 0.55},
     {"name": "zor-2", "T": 24, "seed": 1241, "budget_frac": 0.55},
@@ -52,18 +65,29 @@ HARD_CASES = [
 
 
 # --------------------------------------------------------------------------
-# Sentetik RD problemi (ölçeklenebilirlik deneyi)
+# Sentetik maliyet ve bozulma tablosu üretimi
 # --------------------------------------------------------------------------
 def make_synthetic_problem(T, seed=2026, M=SYN_MODES, unit=SYN_UNIT):
+    """Ölçeklenebilirlik deneyi için yapay bir maliyet ve bozulma tablosu üretir.
+
+    Her karonun birkaç aday modu vardır. Modların maliyeti kademeli olarak
+    artar, bozulması ise azalır. Bozulma profili bazı karolarda geç açılacak
+    şekilde kurgulanır. Bu sayede yöntemler arasındaki farklar daha belirgin
+    hale gelir. Rastgelelik sabit tohumla belirlenir ve aynı T değeri her
+    çalıştırmada aynı tabloyu üretir.
+    """
     rng = np.random.default_rng(seed + T)
-    base_units = rng.integers(2, 5, size=T)                 # 2..4 birim taban
-    inc = rng.integers(1, 3, size=(T, M - 1))               # 1..2 birim/adım
+    # Her karonun en ucuz modu 2 ile 4 birim arasında bir maliyetle başlar.
+    base_units = rng.integers(2, 5, size=T)
+    # Sonraki modlara geçerken maliyet her adımda 1 veya 2 birim artar.
+    inc = rng.integers(1, 3, size=(T, M - 1))
     cost_units = np.concatenate([base_units[:, None], base_units[:, None] + np.cumsum(inc, axis=1)], axis=1)
     costs = (cost_units * unit).astype(np.int64)
     w = rng.uniform(0.25, 1.0, size=T)
-    # Yarısı "geç açılan" karo: ilk modlarda küçük kazanç, sonra büyük düşüş.
-    # Bu, açgözlü yöntemin ara basamakları satın almak zorunda kalmasına,
-    # Lagrange'ın ise dışbükey zarfta ara noktayı atlayabilmesine yol açar.
+    # Karoların yarısı geç açılan türde tasarlanır. Bu karolarda ilk modlar
+    # çok az kazanç sağlar, sonraki modlarda ise bozulma hızla düşer. Greedy
+    # bu ara basamakları satın almak zorunda kalır. Lagrangian ise dışbükey
+    # zarf sayesinde bu basamakları atlayabilir.
     gain = rng.uniform(0.6, 1.0, size=(T, M))
     late = (np.arange(T) % 2 == 0)
     gain[late, :M // 2] *= 0.30
@@ -72,7 +96,8 @@ def make_synthetic_problem(T, seed=2026, M=SYN_MODES, unit=SYN_UNIT):
     qual = cum / cum[:, -1:]
     noise = 0.985 + 0.03 * rng.random((T, M))
     D = w[:, None] * 1.0e5 * (1.0 - 0.93 * qual) * noise
-    # bozulma m arttıkça kesin azalsın (küçük gürültüyü düzelt)
+    # Mod arttıkça bozulmanın kesin olarak azalmasını sağlıyoruz. Küçük
+    # gürültüler yüzünden oluşan sıralama bozulmalarını burada düzeltiyoruz.
     D = np.minimum.accumulate(D, axis=1)
     budget_units = int(np.sum(base_units) * 1.30)
     budget = budget_units * unit
@@ -80,10 +105,13 @@ def make_synthetic_problem(T, seed=2026, M=SYN_MODES, unit=SYN_UNIT):
 
 
 def make_hard_problem(T, seed, M=7, budget_frac=0.55):
-    """Küçük T'de integralite açığını görünür kılan zor sentetik örnek.
+    """Integralite farkını küçük karo sayılarında görünür kılan zor bir örnek üretir.
 
-    Kaba maliyet adımları + bazı karolarda dışbükey olmayan (zarf dışında
-    kalan) ara modlar. DP 1 baytlık birimle tam optimal çalışır.
+    Maliyet adımları kaba tutulur ve bazı karolarda ara modlar dışbükey zarfın
+    dışında kalır. Bütçe de sıkı seçilir. Bu koşullarda Lagrangian yöntemi zarf
+    üzerinde ilerlerken bazı ara noktaları atlayabilir. DP ise 1 baytlık birimle
+    çalıştığı için bu durumda gerçek optimal sonucu verir. İki yöntem arasındaki
+    fark böylece büyük karo sayılarına göre daha net görülür.
     """
     rng = np.random.default_rng(seed)
     base = rng.integers(20, 50, T)
@@ -153,7 +181,7 @@ def _time_median(fn, repeats):
 
 def run_scalability():
     print("[benchmark] A) Olceklenebilirlik...")
-    # ısınma turu
+    # Ölçümlere başlamadan önce kısa bir ısınma turu yapıyoruz. Böylece ilk çağrı maliyeti sonuçları etkilemez.
     c0, d0, b0, _ = make_synthetic_problem(100)
     uniform_bs(c0, d0, b0)
     greedy(c0, d0, b0, record_steps=False)
@@ -198,7 +226,7 @@ def run_scalability():
                 entry["iterations"] = res.get("iterations")
             out["series"][name].append(entry)
             print("  T=%6d %-10s %9.2f ms  (maliyet %d/%d)" % (T, name, med, res["total_cost"], budget))
-        # DP: bellek/süre sınırları
+        # DP yönteminde bellek ve süre sınırları burada uygulanır. Sınır aşılırsa sonuç açıkça işaretlenir.
         r = dp_reference(costs, dists, budget, unit=SYN_UNIT,
                          time_limit=SYN_TIME_LIMIT_S, memory_limit_mb=SYN_MEM_LIMIT_MB)
         entry = {
@@ -237,7 +265,7 @@ def run_scalability():
 
 
 # --------------------------------------------------------------------------
-# Gerçek görsel üzerinde optimalite farkı
+# Gerçek bir görsel üzerinde dört yöntemin karşılaştırılması
 # --------------------------------------------------------------------------
 def _metrics_from_selection(ctx, sel):
     idx = np.arange(ctx["n_tiles"])
@@ -325,7 +353,7 @@ def run_optimality():
 
 
 # --------------------------------------------------------------------------
-# Harici referans: Pillow JPEG (aynı dosya boyutuna binary search ile eşitlenir)
+# Harici referans: Pillow JPEG kalitesini aynı dosya boyutuna getiriyoruz
 # --------------------------------------------------------------------------
 def _pillow_jpeg_at_budget(rgb, budget_bytes):
     lo, hi, best = 1, 95, None

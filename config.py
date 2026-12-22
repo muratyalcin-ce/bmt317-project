@@ -1,4 +1,10 @@
-"""Proje yapılandırması: örnek görseller, video ayarları, yollar."""
+"""Projenin ortak ayarları burada tutulur.
+
+Örnek görsellerin adları ve açıklamaları, video testi için kullanılan sabitler
+ve klasör yolları tek bir yerde toplanır. Böylece sunucu, analiz kodu ve
+dashboard aynı bilgileri kullanır. Örneğin yeni bir görsel eklemek istediğimizde
+sadece bu dosyadaki listeyi güncellememiz yeterli olur.
+"""
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -12,7 +18,8 @@ VIDEO_CACHE_DIR = os.path.join(CACHE_DIR, "video")
 RESULT_DIR = os.path.join(BASE_DIR, "results")
 WEB_DIR = os.path.join(BASE_DIR, "web")
 
-# Görsel modu: 3 saniyelik iletim penceresi varsayımı (bant genişliği x süre)
+# Görsel modunda bant genişliğini bit cinsinden bir süreyle çarparak toplam bütçeyi buluyoruz.
+# Arayüzdeki hazır ayarlar 3 saniyelik bir iletim süresi varsayar.
 IMAGE_DURATION_S = 3.0
 BANDWIDTH_PRESETS = [
     {"label": "32 kbps", "kbps": 32},
@@ -60,16 +67,16 @@ SAMPLES = [
 
 VIDEO = {
     "id": "gece_pan",
-    "title": "Gece Şehri — yatay kaydırma + sabit bekleme",
+    "title": "Gece Şehri - yatay kaydırma ve sabit bekleme",
     "desc": "4 saniyelik kısa bir klip: ilk 7 ve son 10 kare sabit duruyor, aradaki karelerde görüntü yavaşça yatay kayıyor.",
     "file": "clip.mp4",
     "width": 512, "height": 288, "fps": 10, "frames": 40,
     "duration_s": 4.0,
-    "budgets_kb": [32, 64, 128],   # 64 kbps, 128 kbps, 256 kbps x 4 sn
+    "budgets_kb": [32, 64, 128],   # Video deneyindeki 4 saniyelik klip için bu bütçeler yaklaşık 64, 128 ve 256 kbps hıza karşılık gelir.
     "default_budget_kb": 32,
     "tile_size": 64,
-    "skip_diff_threshold": 0.8,     # ortalama mutlak fark (0..255) bu değerin altındaysa skip
-    "skip_overhead_bytes": 2,       # skip karesi için bit akışındaki küçük işaret baytı
+    "skip_diff_threshold": 0.8,     # İki kare arasındaki ortalama fark bu değerin altında kalırsa kare hiç kodlanmaz ve atlanır.
+    "skip_overhead_bytes": 2,       # Atlanan kareyi göstermek için bit akışına yazılan küçük işaretin bayt cinsinden maliyeti.
 }
 
 METHOD_LABELS = {

@@ -1,15 +1,20 @@
-"""Demo önbelleklerini hazırlar (RD tabloları, eğriler, video, deneyler).
+"""Demo için gereken önbellek dosyalarını hazırlar.
+
+Uygulama açıldığında her görsel için karo ve mod tablosunu baştan hesaplamak
+zaman alır. Bu yüzden RD tablolarını, bütçe eğrilerini, video sonuçlarını ve
+deney çıktılarını bir kez hesaplayıp cache klasörüne kaydediyoruz. Demo
+sırasında bu dosyalar doğrudan okunur ve ekran hızlı açılır.
 
 Kullanım:
-    python3 prepare_demo.py                 # eksik olanları hazırlar
-    python3 prepare_demo.py --force         # RD bağlamlarını ve eğrileri yeniden üretir
-    python3 prepare_demo.py --video         # video bağlamı + 3 bütçe sonucu da hazırlanır
-    python3 prepare_demo.py --benchmark     # benchmark.py çalıştırılır (results/experiments.json)
+    python3 prepare_demo.py                 eksik olanları hazırlar
+    python3 prepare_demo.py --force         RD bağlamlarını ve eğrileri yeniden üretir
+    python3 prepare_demo.py --video         video bağlamı ve üç bütçe sonucunu da hazırlar
+    python3 prepare_demo.py --benchmark     benchmark.py dosyasını çalıştırır
     python3 prepare_demo.py --force --video --benchmark
 
-Not: Depo ile birlikte gelen cache/ ve results/ dosyaları bu betiğin çıktısıdır;
-demo için yeniden çalıştırmak zorunlu değildir. Yeniden üretim tamamen deterministiktir
-(sabit rastgele tohumlar kullanılır).
+Depoyla gelen cache ve results dosyaları bu betiğin çıktısıdır. Demo için
+yeniden çalıştırmak zorunlu değildir. Rastgelelik sabit tohumlarla belirlendiği
+için aynı komutlar aynı sonuçları üretir.
 """
 import argparse
 import os

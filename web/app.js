@@ -1,7 +1,7 @@
 "use strict";
 
 /* =====================================================================
-   BMT317 — Dashboard istemcisi (bağımlılık: yalnızca yerel Chart.js)
+   BMT317 - Dashboard istemcisi (bağımlılık: yalnızca yerel Chart.js)
    Tüm sayılar sunucudan /results/experiments.json'dan gelir.
    ===================================================================== */
 
@@ -39,21 +39,21 @@ function esc(s) {
 }
 const fmtInt = n => Math.round(Number(n)).toLocaleString("tr-TR");
 const fmtBytes = b => {
-  if (b == null) return "—";
+  if (b == null) return "-";
   if (b >= 1024 * 1024) return (b / 1024 / 1024).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " MB";
   if (b >= 1024) return (b / 1024).toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " KB";
   return fmtInt(b) + " B";
 };
 const fmtKb = (b, d = 1) => (b / 1024).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d }) + " KB";
 const fmtMs = ms => {
-  if (ms == null) return "—";
+  if (ms == null) return "-";
   if (ms >= 100) return fmtInt(ms) + " ms";
   if (ms >= 1) return Number(ms).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " ms";
   return Number(ms).toLocaleString("tr-TR", { maximumFractionDigits: 3 }) + " ms";
 };
 const fmtNum = (x, d = 2) => Number(x).toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtSci = x => {
-  if (x == null) return "—";
+  if (x == null) return "-";
   const ax = Math.abs(x);
   if (ax >= 0.001 && ax < 1000) return x.toPrecision(4);
   return x.toExponential(2);
@@ -236,8 +236,8 @@ function buildPresetButtons() {
     const b = document.createElement("button");
     b.className = "preset-btn";
     b.dataset.kb = p.budget_kb;
-    b.textContent = `${p.label} → ${p.budget_kb} KB`;
-    b.title = `${p.kbps} kbps × ${state.meta.duration_s} sn = ${p.budget_kb} KB`;
+    b.textContent = `${p.label} -> ${p.budget_kb} KB`;
+    b.title = `${p.kbps} kbps x ${state.meta.duration_s} sn = ${p.budget_kb} KB`;
     b.addEventListener("click", () => {
       const budget = clamp(p.budget_kb, Number($("#budget-slider").min), Number($("#budget-slider").max));
       setBudgetValue(budget);
@@ -253,7 +253,7 @@ function updateBudgetDisplay() {
   const kb = state.budgetKb;
   const bytes = Math.round(kb * 1024);
   $("#budget-value").textContent = Number.isInteger(kb) ? kb : kb.toFixed(1);
-  $("#budget-bytes").textContent = `${fmtInt(bytes)} bayt ≈ ${fmtInt(bytes * 8 / (1000 * state.meta.duration_s))} kbps × ${state.meta.duration_s} sn ÷ 8`;
+  $("#budget-bytes").textContent = `${fmtInt(bytes)} bayt ~ ${fmtInt(bytes * 8 / (1000 * state.meta.duration_s))} kbps x ${state.meta.duration_s} sn / 8`;
   updatePresetActive();
 }
 function setBudgetValue(kb, updateSlider = true) {
@@ -267,7 +267,7 @@ function syncBudgetControls(sample, kb) {
   sl.max = Math.max(200, sample.max_budget_kb);
   sl.step = 1;
   setBudgetValue(clamp(kb, Number(sl.min), Number(sl.max)));
-  $("#budget-min-note").textContent = `Bu görsel için önerilen aralık ${sample.min_budget_kb}–${sample.max_budget_kb} KB. Her karo için ${sample.n_modes} aday mod var.`;
+  $("#budget-min-note").textContent = `Bu görsel için önerilen aralık ${sample.min_budget_kb}-${sample.max_budget_kb} KB. Her karo için ${sample.n_modes} aday mod var.`;
 }
 function selectSample(id) {
   if (state.loading) return;
@@ -287,7 +287,7 @@ async function solveImage() {
   if (state.loading) return;
   state.loading = true;
   setLoading(true);
-  $("#solve-status").textContent = "Görüntüyü inceliyoruz: her karo ve mod gerçekten kodlanıyor, ardından dört tahsis yöntemi çalıştırılıp .bmb dosyaları yeniden çözülüyor…";
+  $("#solve-status").textContent = "Görüntüyü inceliyoruz: her karo ve mod gerçekten kodlanıyor, ardından dört tahsis yöntemi çalıştırılıp .bmb dosyaları yeniden çözülüyor...";
   try {
     const url = `/api/image?id=${encodeURIComponent(state.sampleId)}&budget_kb=${encodeURIComponent(state.budgetKb)}`;
     const res = await fetchJSON(url);
@@ -447,7 +447,7 @@ function renderOriginal() {
 function renderTopTiles() {
   const res = state.result;
   if (!res) return;
-  $("#original-meta").textContent = `${res.image.title} · ${res.image.width}×${res.image.height} px · ${res.image.rows}×${res.image.cols} = ${res.image.n_tiles} karo (64×64) · ${res.image.n_modes} aday mod · başlık ${res.image.header_bytes} B`;
+  $("#original-meta").textContent = `${res.image.title} - ${res.image.width}x${res.image.height} px - ${res.image.rows}x${res.image.cols} = ${res.image.n_tiles} karo (64x64) - ${res.image.n_modes} aday mod - başlık ${res.image.header_bytes} B`;
   const flat = [];
   res.image.weights.forEach((row, r) => row.forEach((w, c) => flat.push({ w, r, c })));
   flat.sort((a, b) => b.w - a.w);
@@ -480,14 +480,14 @@ function renderMethodCards() {
     } else if (m === "greedy") {
       extra = `<b>${e.upgrades}</b> yükseltme yapıldı. Her adımda eklenen bayt başına en yüksek kazancı getiren karo seçildi.`;
     } else if (m === "lagrangian") {
-      extra = `Bitin gölge fiyatı λ = <b>${fmtSci(e.lam)}</b>. ${e.iterations} iterasyon ve ${e.evals} değerlendirme sonunda karar verildi; greedy tamamlama ${e.completion_steps} adım sürdü.`;
+      extra = `Bitin gölge fiyatı lambda = <b>${fmtSci(e.lam)}</b>. ${e.iterations} iterasyon ve ${e.evals} değerlendirme sonunda karar verildi; greedy tamamlama ${e.completion_steps} adım sürdü.`;
     } else {
       extra = `Bütçe <b>${e.unit_bytes} B</b>'lik ${e.budget_units} birime bölündü (${esc(e.status)}). Geri izleme tablosu yaklaşık ${fmtNum(e.memory_mb || 0, 2)} MB tuttu; tahsis ${fmtMs(e.alloc_ms)} sürdü.`;
     }
     const pct = Math.min(100, e.budget_pct);
     card.innerHTML = `
       <div class="mc-head">
-        <div><div class="mc-title">${esc(mm.title)}</div><div class="mc-sub">${esc(mm.tier)} · ${esc(mm.approach)}</div></div>
+        <div><div class="mc-title">${esc(mm.title)}</div><div class="mc-sub">${esc(mm.tier)} - ${esc(mm.approach)}</div></div>
         <span class="badge ${badgeClass}">${esc(mm.complexity)}</span>
       </div>
       <div class="mc-canvas-wrap"><canvas id="mc-canvas-${m}" width="1024" height="768"></canvas></div>
@@ -502,8 +502,8 @@ function renderMethodCards() {
       <div class="mc-budgetbar"><span style="width:${pct}%;background:${color}"></span></div>
       <div class="mc-extra">${extra}</div>
       <div class="mc-foot">
-        <span>✓ ${fmtInt(e.file_bytes)} B ≤ ${fmtInt(e.budget_bytes)} B · dosya .bmb olarak kodlanıp çözüldü</span>
-        <a href="${e.image_url}" download>PNG olarak indir ↓</a>
+        <span>Tamam: ${fmtInt(e.file_bytes)} B <= ${fmtInt(e.budget_bytes)} B - dosya .bmb olarak kodlanıp çözüldü</span>
+        <a href="${e.image_url}" download>PNG olarak indir </a>
       </div>`;
     box.appendChild(card);
   });
@@ -566,7 +566,7 @@ function updateModeLegend() {
     html += `<span class="ml-item"><span class="swatch" style="background:${modeColor(i, res.modes.length)}"></span>${esc(md.label)}</span>`;
   });
   if (state.viewMode === "quality") {
-    html += `<span class="ml-item" style="margin-left:10px"><b>Kalite haritası:</b> karonun ortalama karesel hatası (p95'e göre) düşük <span class="swatch" style="background:${qualityColor(0.1)}"></span> → yüksek <span class="swatch" style="background:${qualityColor(0.9)}"></span> (w·SSE / alan)</span>`;
+    html += `<span class="ml-item" style="margin-left:10px"><b>Kalite haritası:</b> karonun ortalama karesel hatası (p95'e göre) düşük <span class="swatch" style="background:${qualityColor(0.1)}"></span> -> yüksek <span class="swatch" style="background:${qualityColor(0.9)}"></span> (w*SSE / alan)</span>`;
   } else if (state.viewMode === "resolution") {
     html += `<span class="ml-item" style="margin-left:10px"><b>Etkin çözünürlük:</b>`;
     [[8, "1/8"], [4, "1/4"], [2, "1/2"], [1, "Tam"]].forEach(([d, lab]) => {
@@ -583,7 +583,7 @@ function buildZoomRow() {
   const items = [["original", "Orijinal"], ["uniform", "Uniform + BS"], ["greedy", "Greedy"], ["lagrangian", "Modern (RDO)"], ["dp", "DP Referans"]];
   box.innerHTML = items.map(([k, title]) =>
     `<div class="zoom-cell"><canvas id="zoom-canvas-${k}" width="320" height="240"></canvas>
-      <div class="zoom-label"><span>${title}</span><span id="zoom-label-${k}">—</span></div></div>`).join("");
+      <div class="zoom-label"><span>${title}</span><span id="zoom-label-${k}">-</span></div></div>`).join("");
 }
 function renderZoom() {
   if (!state.result || !state.origImg) return;
@@ -607,10 +607,10 @@ function renderZoom() {
       const e = res.methods[k];
       lab.textContent = `WPSNR ${fmtNum(e.wpsnr, 1)} dB`;
     } else {
-      lab.textContent = `${Math.round(sel.w)}×${Math.round(sel.h)} px`;
+      lab.textContent = `${Math.round(sel.w)}x${Math.round(sel.h)} px`;
     }
   });
-  $("#zoom-info").textContent = `Seçtiğiniz bölge (x=${Math.round(sel.x)}, y=${Math.round(sel.y)}, ${Math.round(sel.w)}×${Math.round(sel.h)} px) aşağıda ${cw}×${ch} boyutunda büyütüldü. Bölgeyi değiştirmek için orijinal görüntüde yeniden sürükleyin; tek bir karoya tıklarsanız RD düzleminde o karoyu seçersiniz.`;
+  $("#zoom-info").textContent = `Seçtiğiniz bölge (x=${Math.round(sel.x)}, y=${Math.round(sel.y)}, ${Math.round(sel.w)}x${Math.round(sel.h)} px) aşağıda ${cw}x${ch} boyutunda büyütüldü. Bölgeyi değiştirmek için orijinal görüntüde yeniden sürükleyin; tek bir karoya tıklarsanız RD düzleminde o karoyu seçersiniz.`;
 }
 
 /* ---------- Greedy animasyonu ---------- */
@@ -644,7 +644,7 @@ function setupAnim() {
   renderAnim();
 }
 function animSetButton() {
-  $("#anim-play").textContent = state.anim && state.anim.playing ? "⏸ Duraklat" : "▶ Başlat";
+  $("#anim-play").textContent = state.anim && state.anim.playing ? "Duraklat" : "Başlat";
 }
 function animStop() {
   if (!state.anim) return;
@@ -706,7 +706,7 @@ function renderAnim() {
   const curFile = a.headerBytes + curPayload;
   const pct = Math.min(100, 100 * curFile / a.budgetBytes);
   $("#anim-progress-fill").style.width = pct.toFixed(2) + "%";
-  $("#anim-progress-text").textContent = `Dosya ${fmtBytes(curFile)} / ${fmtKb(a.budgetBytes)} (%${fmtNum(pct, 1)}) · ${done}/${steps.length} adım`;
+  $("#anim-progress-text").textContent = `Dosya ${fmtBytes(curFile)} / ${fmtKb(a.budgetBytes)} (%${fmtNum(pct, 1)}) - ${done}/${steps.length} adım`;
   if (a.idx < 0) {
     $("#anim-step-info").innerHTML = `Başlangıçta bütün karolar en düşük maliyetli modda. Payload ${fmtBytes(a.baseBytes)} bayt, başlık ${fmtInt(a.headerBytes)} bayt. Başlat'a bastığınızda her adımda tek bir karo yükselecek.`;
   } else {
@@ -714,7 +714,7 @@ function renderAnim() {
     const mdFrom = res.modes[st.from_mode], mdTo = res.modes[st.to_mode];
     const r = Math.floor(st.tile / cols), c = st.tile % cols;
     $("#anim-step-info").innerHTML = `Adım <b>${done}/${steps.length}</b>: <b>#${st.tile}</b> numaralı karo (satır ${r}, sütun ${c})
-      <span style="color:${modeColor(st.from_mode, nm)}">■</span> ${esc(mdFrom.label)} modundan <span style="color:${modeColor(st.to_mode, nm)}">■</span> ${esc(mdTo.label)} moduna geçti.<br>
+      <span style="color:${modeColor(st.from_mode, nm)}">[]</span> ${esc(mdFrom.label)} modundan <span style="color:${modeColor(st.to_mode, nm)}">[]</span> ${esc(mdTo.label)} moduna geçti.<br>
       Maliyet +<b>${fmtInt(st.delta_bytes)} B</b>, kazanç ${fmtInt(st.gain)}, oran <b>${st.ratio.toExponential(3)}</b>.`;
   }
   const remaining = a.budgetBytes - curFile;
@@ -893,7 +893,7 @@ function renderWaterfallChart() {
       },
     },
   });
-  note.innerHTML = `${METHOD_SHORT[m]} · ${fmtInt(st.n_symbols)} sembol + ${fmtInt(st.amp_bits)} ek bit · Huffman, 8-bit sabit koda göre <b>%${fmtNum(st.huffman_saving_pct, 1)}</b> daha küçük · dosya = başlık ${fmtInt(e.header_bytes)} B + payload ${fmtInt(e.payload_bytes)} B`;
+  note.innerHTML = `${METHOD_SHORT[m]} - ${fmtInt(st.n_symbols)} sembol + ${fmtInt(st.amp_bits)} ek bit - Huffman, 8-bit sabit koda göre <b>%${fmtNum(st.huffman_saving_pct, 1)}</b> daha küçük - dosya = başlık ${fmtInt(e.header_bytes)} B + payload ${fmtInt(e.payload_bytes)} B`;
 }
 
 /* ---------- RD düzlemi ---------- */
@@ -922,11 +922,11 @@ function renderRDPlane() {
   const lambda = lbl && lbl.status === "ok" ? lbl.lam : null;
   const areaRgb = area;
   const yOf = p => p.d / areaRgb;
-  $("#rd-tile-info").textContent = `Karo #${state.rdTile} · satır ${tr}, sütun ${tc} · önem w = ${fmtNum(w, 3)}`;
-  $("#rd-lambda-info").textContent = lambda == null ? "—" : fmtSci(lambda);
-  $("#rd-area-info").textContent = `${fmtInt(areaRgb)} piksel (3 × ${res.image.tile_size}²)`;
+  $("#rd-tile-info").textContent = `Karo #${state.rdTile} - satır ${tr}, sütun ${tc} - önem w = ${fmtNum(w, 3)}`;
+  $("#rd-lambda-info").textContent = lambda == null ? "-" : fmtSci(lambda);
+  $("#rd-area-info").textContent = `${fmtInt(areaRgb)} piksel (3 x ${res.image.tile_size}^2)`;
   const slope = lambda == null ? null : -lambda / areaRgb;
-  $("#rd-slope-info").textContent = slope == null ? "—" : slope.toExponential(3);
+  $("#rd-slope-info").textContent = slope == null ? "-" : slope.toExponential(3);
 
   const pts = tile.points;
   const hullPts = pts.filter(p => p.hull).sort((a, b) => a.r - b.r);
@@ -956,7 +956,7 @@ function renderRDPlane() {
     let sel = hullPts[0];
     hullPts.forEach(p => { if (yOf(p) + k * p.r < yOf(sel) + k * sel.r) sel = p; });
     const x0 = sel.r, y0 = yOf(sel);
-    // Teğeti çizim penceresine [0, xRight] × [0, yTop] kırp: aksi hâlde
+    // Teğeti çizim penceresine [0, xRight] x [0, yTop] aralığına kırp. Aksi halde
     // büyük negatif y değerleri gerçek noktaları grafiğin tepesine sıkıştırır.
     let p1, p2;
     if (Math.abs(slope) < 1e-15) {
@@ -983,14 +983,14 @@ function renderRDPlane() {
       }
     }
     datasets.push({
-      label: `Teğet: eğim −λ/A = ${slope.toExponential(2)}`,
+      label: `Teğet: eğim -lambda/A = ${slope.toExponential(2)}`,
       type: "line",
       data: [p1, p2],
       borderColor: "#b45309", backgroundColor: "transparent",
       borderWidth: 1.7, borderDash: [6, 4], pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0,
     });
     datasets.push({
-      label: "Modern seçimi (λ noktası)",
+      label: "Modern seçimi (lambda noktası)",
       type: "scatter",
       data: [{ x: sel.r, y: y0, p: sel }],
       backgroundColor: "transparent", borderColor: "#b45309", borderWidth: 2.3,
@@ -1036,7 +1036,7 @@ function renderRDPlane() {
     if (!e || e.status !== "ok") return;
     const mi = e.tile_modes[state.rdTile];
     const wmse = w * e.tile_sse[state.rdTile] / areaRgb;
-    selHtml += `<div class="rd-sel-item"><span><span style="color:${METHOD_COLORS[m]}">■</span> ${METHOD_SHORT[m]}</span><span><b>${esc(res.modes[mi].label)}</b> · ${fmtInt(e.tile_bytes[state.rdTile])} B · wMSE ${fmtInt(wmse)}</span></div>`;
+    selHtml += `<div class="rd-sel-item"><span><span style="color:${METHOD_COLORS[m]}">[]</span> ${METHOD_SHORT[m]}</span><span><b>${esc(res.modes[mi].label)}</b> - ${fmtInt(e.tile_bytes[state.rdTile])} B - wMSE ${fmtInt(wmse)}</span></div>`;
   });
   $("#rd-selections").innerHTML = selHtml;
 }
@@ -1083,7 +1083,7 @@ function buildVideoBudgetButtons() {
     btn.className = "preset-btn";
     btn.dataset.kb = b;
     const kbps = Math.round(b * 1024 * 8 / 1000 / state.meta.video.duration_s);
-    btn.textContent = `${b} KB (≈ ${kbps} kbps × ${state.meta.video.duration_s} sn)`;
+    btn.textContent = `${b} KB (~ ${kbps} kbps x ${state.meta.video.duration_s} sn)`;
     btn.addEventListener("click", () => loadVideoBudget(b));
     box.appendChild(btn);
   });
@@ -1093,7 +1093,7 @@ async function loadVideoBudget(b) {
   pauseVideo();
   $$("#video-budget-buttons .preset-btn").forEach(btn => btn.classList.toggle("active", Number(btn.dataset.kb) === Number(b)));
   const status = $("#video-status");
-  status.textContent = "Video sonuçları hazırlanıyor…";
+  status.textContent = "Video sonuçları hazırlanıyor...";
   try {
     let data = state.video.loaded[b];
     if (!data) {
@@ -1107,7 +1107,7 @@ async function loadVideoBudget(b) {
     $("#video-seek").max = frames - 1;
     $("#video-seek").value = 0;
     const kbps = Math.round(data.budget.bytes * 8 / 1000 / data.video.duration_s);
-    status.textContent = `Hazır. ${fmtBytes(data.budget.bytes)} bütçeyle (yaklaşık ${kbps} kbps × ${data.video.duration_s} sn) ${data.skip.count} kare atlandı ve .bmv akışları çözüldü.`;
+    status.textContent = `Hazır. ${fmtBytes(data.budget.bytes)} bütçeyle (yaklaşık ${kbps} kbps x ${data.video.duration_s} sn) ${data.skip.count} kare atlandı ve .bmv akışları çözüldü.`;
     renderVideo();
   } catch (err) {
     console.error(err);
@@ -1120,7 +1120,7 @@ function pauseVideo() {
   if (v.raf) cancelAnimationFrame(v.raf);
   v.raf = null;
   ["video-orig", "video-uniform", "video-modern"].forEach(id => { const el = document.getElementById(id); if (el) el.pause(); });
-  const btn = $("#video-play"); if (btn) btn.textContent = "▶ Oynat";
+  const btn = $("#video-play"); if (btn) btn.textContent = "Oynat";
 }
 function videoEls() {
   return ["video-orig", "video-uniform", "video-modern"].map(id => document.getElementById(id));
@@ -1137,11 +1137,11 @@ function renderVideo() {
     els.forEach((v, i) => { v.src = srcs[i]; v.load(); });
   }
   els.forEach(v => { v.pause(); try { v.currentTime = 0.001; } catch (e) { } });
-  $("#video-play").textContent = "▶ Oynat";
+  $("#video-play").textContent = "Oynat";
   const mu = d.methods.uniform, mm = d.methods.lagrangian;
-  $("#vbadge-uniform").textContent = `${fmtBytes(mu.file_bytes)} · PSNR ${fmtNum(mu.psnr_mean, 2)}`;
-  $("#vbadge-modern").textContent = `${fmtBytes(mm.file_bytes)} · PSNR ${fmtNum(mm.psnr_mean, 2)}`;
-  $("#video-meta-line").textContent = `${d.video.duration_s} saniyelik klipte ${d.video.fps} fps hızında ${d.video.n_frames} kare var. Görüntü ${d.video.width}×${d.video.height} px ve ${d.video.rows}×${d.video.cols} = ${d.video.n_tiles} karodan oluşuyor; ortalama farkı ${d.skip.threshold} değerinin altında kalan kareler atlanıyor.`;
+  $("#vbadge-uniform").textContent = `${fmtBytes(mu.file_bytes)} - PSNR ${fmtNum(mu.psnr_mean, 2)}`;
+  $("#vbadge-modern").textContent = `${fmtBytes(mm.file_bytes)} - PSNR ${fmtNum(mm.psnr_mean, 2)}`;
+  $("#video-meta-line").textContent = `${d.video.duration_s} saniyelik klipte ${d.video.fps} fps hızında ${d.video.n_frames} kare var. Görüntü ${d.video.width}x${d.video.height} px ve ${d.video.rows}x${d.video.cols} = ${d.video.n_tiles} karodan oluşuyor; ortalama farkı ${d.skip.threshold} değerinin altında kalan kareler atlanıyor.`;
   $("#video-budget-formula").textContent = `Toplam bütçe ${fmtBytes(d.budget.bytes)}. Bunun ${fmtInt(d.budget.global_header_bytes)} baytı global başlığa, ${fmtInt(d.budget.skip_overhead_bytes)} baytı atlanan kare işaretlerine, ${fmtInt(d.budget.normal_header_bytes)} baytı normal kare başlıklarına gidiyor; karolara ${fmtInt(d.budget.payload_budget_bytes)} bayt kalıyor (en az ${fmtInt(d.budget.payload_min_bytes)} bayt gerekiyor).`;
   // Özet kartları
   const sumHtml = [["Uniform baseline", mu, "amber"], ["Modern: Lagrangian RDO", mm, "violet"]].map(([title, e, cls]) => `
@@ -1159,8 +1159,8 @@ function renderVideo() {
   $("#video-summary").innerHTML = sumHtml;
   const keyName = String(state.video.budgetKb).replace(".", "p");
   $("#video-downloads").innerHTML = `
-    <a href="${mu.stream_url}" download>Uniform .bmv ↓ (${fmtBytes(mu.file_bytes)})</a>
-    <a href="${mm.stream_url}" download>Modern .bmv ↓ (${fmtBytes(mm.file_bytes)})</a>
+    <a href="${mu.stream_url}" download>Uniform .bmv  (${fmtBytes(mu.file_bytes)})</a>
+    <a href="${mm.stream_url}" download>Modern .bmv  (${fmtBytes(mm.file_bytes)})</a>
     <a href="${mu.mp4_url}" target="_blank">Uniform mp4 (izleme)</a>
     <a href="${mm.mp4_url}" target="_blank">Modern mp4 (izleme)</a>`;
   // Mod renk açıklaması
@@ -1198,9 +1198,9 @@ function updateVideoFrameUI() {
   $("#video-frame-psnr").textContent = `Kare ${idx}: ${skip ? "önceki kareyle aynı olduğu için atlandı ve yalnızca 1 bayt harcandı" : "normal kare olarak kodlandı"}. Uniform ${fmtBytes(mu.bytes)} ile ${fmtNum(mu.psnr, 2)} dB, Modern ${fmtBytes(mm.bytes)} ile ${fmtNum(mm.psnr, 2)} dB.`;
   const cell = (title, url, info) => `<div class="vf-cell"><img src="${url}" alt="${esc(title)}"><div class="vf-label"><span>${title}</span><span>${info}</span></div></div>`;
   $("#video-frame-images").innerHTML =
-    cell(`Orijinal · kare ${idx}`, origUrl, skip ? "SKIP" : "—") +
-    cell(`Uniform baseline`, mu.image_url, skip ? "SKIP · 1 B" : `${fmtInt(mu.bytes)} B · ${fmtNum(mu.psnr, 2)} dB`) +
-    cell(`Modern (RDO)`, mm.image_url, skip ? "SKIP · 1 B" : `${fmtInt(mm.bytes)} B · ${fmtNum(mm.psnr, 2)} dB`);
+    cell(`Orijinal - kare ${idx}`, origUrl, skip ? "SKIP" : "-") +
+    cell(`Uniform baseline`, mu.image_url, skip ? "SKIP - 1 B" : `${fmtInt(mu.bytes)} B - ${fmtNum(mu.psnr, 2)} dB`) +
+    cell(`Modern (RDO)`, mm.image_url, skip ? "SKIP - 1 B" : `${fmtInt(mm.bytes)} B - ${fmtNum(mm.psnr, 2)} dB`);
   $("#map-frame-label").textContent = `İncelenen kare: ${idx}${skip ? " (atlandı)" : ""}`;
 }
 const MAP_GEOM = { width: 900, height: 350, x0: 66, y0: 28, x1: 888, y1: 316 };
@@ -1242,7 +1242,7 @@ function drawModeMapCanvas(cv, d, methodKey) {
   for (let f = 0; f < N; f += 5) ctx.fillText(String(f), g.x0 + (f + 0.5) * cw, g.y0 - 9);
   ctx.fillText(String(N - 1), g.x1 - cw * 0.5, g.y0 - 9);
   ctx.textAlign = "right";
-  for (let r = 0; r < 5; r++) ctx.fillText(`karo ${r * 8}–${r * 8 + 7}`, g.x0 - 6, g.y0 + (r * 8 + 4) * ch);
+  for (let r = 0; r < 5; r++) ctx.fillText(`karo ${r * 8}-${r * 8 + 7}`, g.x0 - 6, g.y0 + (r * 8 + 4) * ch);
   // skip etiketi
   ctx.fillStyle = "#475569"; ctx.textAlign = "center";
   // skip bölgeleri (ardışık bloklar)
@@ -1294,7 +1294,7 @@ function setupVideoEvents() {
     const t0 = els[0].currentTime;
     els.forEach(v => { try { v.currentTime = t0; } catch (e) { } });
     state.video.playing = true;
-    $("#video-play").textContent = "⏸ Duraklat";
+    $("#video-play").textContent = "Duraklat";
     Promise.allSettled(els.map(v => v.play()));
     videoTick();
   });
@@ -1314,7 +1314,7 @@ function setupVideoEvents() {
       const cols = d.video.cols;
       const r = Math.floor(cell.t / cols), c = cell.t % cols;
       let txt;
-      if (fr.skip) txt = `Kare ${cell.f} · atlandı\nBu kare önceki kareyle aynı olduğu için yalnızca 1 baytlık işaret taşıyor.\n${METHOD_SHORT[methodKey]}`;
+      if (fr.skip) txt = `Kare ${cell.f} - atlandı\nBu kare önceki kareyle aynı olduğu için yalnızca 1 baytlık işaret taşıyor.\n${METHOD_SHORT[methodKey]}`;
       else txt = `Kare ${cell.f}, karo #${cell.t} (satır ${r}, sütun ${c})\nMod: ${d.modes[fr.modes[cell.t]].label}\n${METHOD_SHORT[methodKey]}: kare ${fmtInt(fr.bytes)} bayt, PSNR ${fmtNum(fr.psnr, 2)} dB`;
       tip.textContent = txt;
       tip.classList.remove("hidden");
@@ -1513,7 +1513,7 @@ function renderScalability(sc) {
         tooltip: {
           callbacks: {
             title: items => `T = ${items[0].parsed.x ? fmtInt(items[0].parsed.x) : "?"}`,
-            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y == null ? "—" : fmtMs(ctx.parsed.y)}`,
+            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y == null ? "-" : fmtMs(ctx.parsed.y)}`,
           },
         },
       },
@@ -1526,27 +1526,27 @@ function renderScalability(sc) {
     return `<span class="badge red">${esc(e.status)}</span>`;
   };
   const comp = sc.comparison || [];
-  let html = `<thead><tr><th>T</th><th>Greedy (ms)</th><th>Lagrangian (ms)</th><th>DP durum</th><th>DP süre (ms)</th><th>B<sub>u</sub></th><th>Tahmini işlem</th><th>DP bellek</th><th>L – DP</th></tr></thead><tbody>`;
+  let html = `<thead><tr><th>T</th><th>Greedy (ms)</th><th>Lagrangian (ms)</th><th>DP durum</th><th>DP süre (ms)</th><th>B<sub>u</sub></th><th>Tahmini işlem</th><th>DP bellek</th><th>L - DP</th></tr></thead><tbody>`;
   sizes.forEach((T, i) => {
     const gi = g[i], li = l[i], di = dp[i];
     const ci = comp[i] || {};
-    let cmp = "—";
+    let cmp = "-";
     if (ci.dp_status === "ok") {
       if (ci.diff_tiles === 0) cmp = `<span class="badge green">aynı seçim</span>`;
-      else cmp = `${ci.diff_tiles}/${fmtInt(T)} karo · %${fmtNum(ci.lagrangian_gap_pct, 2)}`;
+      else cmp = `${ci.diff_tiles}/${fmtInt(T)} karo - %${fmtNum(ci.lagrangian_gap_pct, 2)}`;
     }
     html += `<tr><td>${fmtInt(T)}</td><td>${fmtNum(gi.time_ms, 2)}</td><td>${fmtNum(li.time_ms, 2)}</td>
-      <td>${statusBadge(di)}</td><td>${di.status === "ok" ? fmtNum(di.time_ms, 1) : "—"}</td>
+      <td>${statusBadge(di)}</td><td>${di.status === "ok" ? fmtNum(di.time_ms, 1) : "-"}</td>
       <td>${fmtInt(di.budget_units)}</td><td>${fmtInt(di.projected_ops)}</td>
-      <td>${di.status === "ok" ? fmtNum(di.memory_mb, 1) + " MB" : "—"}</td><td>${cmp}</td></tr>`;
+      <td>${di.status === "ok" ? fmtNum(di.memory_mb, 1) + " MB" : "-"}</td><td>${cmp}</td></tr>`;
   });
   html += `</tbody>`;
   $("#scalability-table").innerHTML = html;
-  $("#scalability-note").innerHTML = `Deneyde her karonun maliyeti 2–4 birimlik bir tabandan başlayıp adım adım artıyor; bozulma profili ise karoların yarısında kazançların daha sonra açılacağı şekilde kurgulandı (rastgelelik için seed = 2026 + T kullanıldı). Toplam bütçe, taban maliyetlerin toplamının 1.30 katı olarak belirlendi. DP ${sc.dp_unit_bytes} baytlık birimlerle çalıştı; süre sınırı ${sc.dp_time_limit_s} saniye, bellek sınırı ${sc.dp_memory_limit_mb} MB. T ≤ 5.000 için Greedy ve Lagrangian'da 3 tekrarın, daha büyük boyutlarda 2 tekrarın medyanı alındı; DP tek seferde ölçüldü. Bellek sınırına takılan noktalarda süre uydurmadık; yalnızca teorik işlem sayısını (T·B<sub>u</sub>·L) raporluyoruz. Büyük T'de Lagrangian ile DP'nin aynı seçimi bulması beklenen bir sonuç: Lagrangian dışbükey zarf üzerinde LP gevşetmesini, DP ise tam sayılı problemi çözüyor. Karo sayısı arttıkça integralite açığı tek bir karonun maliyetiyle sınırlı kaldığı için göreli fark ~O(1/T) kadar küçülüyor; bu sette T ≥ 500'de LP çözümü integral çıkıyor. Yani bu ölçekte asıl fark kalitede değil, süre ve bellekte.`;
+  $("#scalability-note").innerHTML = `Deneyde her karonun maliyeti 2-4 birimlik bir tabandan başlayıp adım adım artıyor; bozulma profili ise karoların yarısında kazançların daha sonra açılacağı şekilde kurgulandı (rastgelelik için seed = 2026 + T kullanıldı). Toplam bütçe, taban maliyetlerin toplamının 1.30 katı olarak belirlendi. DP ${sc.dp_unit_bytes} baytlık birimlerle çalıştı; süre sınırı ${sc.dp_time_limit_s} saniye, bellek sınırı ${sc.dp_memory_limit_mb} MB. T <= 5.000 için Greedy ve Lagrangian'da 3 tekrarın, daha büyük boyutlarda 2 tekrarın medyanı alındı; DP tek seferde ölçüldü. Bellek sınırına takılan noktalarda süre uydurmadık; yalnızca teorik işlem sayısını (T*B<sub>u</sub>*L) raporluyoruz. Büyük T'de Lagrangian ile DP'nin aynı seçimi bulması beklenen bir sonuç: Lagrangian dışbükey zarf üzerinde LP gevşetmesini, DP ise tam sayılı problemi çözüyor. Karo sayısı arttıkça integralite açığı tek bir karonun maliyetiyle sınırlı kaldığı için göreli fark ~O(1/T) kadar küçülüyor; bu sette T >= 500'de LP çözümü integral çıkıyor. Yani bu ölçekte asıl fark kalitede değil, süre ve bellekte.`;
   const hc = sc.hard_cases || [];
   if (hc.length) {
     let hh = `<div class="hard-title">Küçük ama zor örnekler: DP ile Lagrangian arasındaki fark burada belirginleşiyor</div>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>Örnek</th><th>T</th><th>Bütçe</th><th>Greedy – DP</th><th>Lagrangian – DP</th><th>Farklı seçim</th><th>DP zarf dışı</th></tr></thead><tbody>`;
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Örnek</th><th>T</th><th>Bütçe</th><th>Greedy - DP</th><th>Lagrangian - DP</th><th>Farklı seçim</th><th>DP zarf dışı</th></tr></thead><tbody>`;
     hc.forEach(c => {
       hh += `<tr><td>${esc(c.name)}</td><td>${c.T}</td><td>${fmtInt(c.budget)} B</td><td>%${fmtNum(c.greedy_gap_pct, 2)}</td><td>%${fmtNum(c.lagrangian_gap_pct, 2)}</td><td>${c.diff_tiles}/${c.T} karo</td><td>${c.dp_off_hull_tiles}/${c.T}</td></tr>`;
     });
@@ -1580,13 +1580,13 @@ function renderOptimality(opt) {
       const val = e.wpsnr[i];
       const cls = (k < 3 && val != null && best != null && (best - val) < 0.05) ? "best" : "";
       const budgetCell = k === 0 ? `<td rowspan="4"><b>${b} KB</b></td>` : "";
-      html += `<tr>${budgetCell}<td>${methodBadge(m)}</td><td class="${cls}">${val == null ? "—" : fmtNum(val, 2)}</td>
-        <td>${e.psnr[i] == null ? "—" : fmtNum(e.psnr[i], 2)}</td><td>${e.budget_pct[i] == null ? "—" : "%" + fmtNum(e.budget_pct[i], 1)}</td><td>${fmtMs(e.time_ms[i])}</td></tr>`;
+      html += `<tr>${budgetCell}<td>${methodBadge(m)}</td><td class="${cls}">${val == null ? "-" : fmtNum(val, 2)}</td>
+        <td>${e.psnr[i] == null ? "-" : fmtNum(e.psnr[i], 2)}</td><td>${e.budget_pct[i] == null ? "-" : "%" + fmtNum(e.budget_pct[i], 1)}</td><td>${fmtMs(e.time_ms[i])}</td></tr>`;
     });
   });
   html += `</tbody>`;
   $("#optimality-table").innerHTML = html;
-  $("#optimality-desc").textContent = `${opt.sample_title} görseli (${opt.image_size[0]}×${opt.image_size[1]}, ${opt.n_tiles} karo, ${opt.n_modes} mod, başlık ${opt.header_bytes} B) üzerinde ölçüldü. Buradaki WPSNR, PSNR ve amaç değeri, her karo ve modun gerçekten kodlanıp çözülmesiyle çıkarılan RD tablosundan hesaplandı.`;
+  $("#optimality-desc").textContent = `${opt.sample_title} görseli (${opt.image_size[0]}x${opt.image_size[1]}, ${opt.n_tiles} karo, ${opt.n_modes} mod, başlık ${opt.header_bytes} B) üzerinde ölçüldü. Buradaki WPSNR, PSNR ve amaç değeri, her karo ve modun gerçekten kodlanıp çözülmesiyle çıkarılan RD tablosundan hesaplandı.`;
   const gaps = opt.gaps_vs_dp;
   if (state.expCharts.gap) state.expCharts.gap.destroy();
   state.expCharts.gap = new Chart($("#chart-gap"), {
@@ -1599,16 +1599,16 @@ function renderOptimality(opt) {
       ],
     },
     options: {
-      scales: { x: { title: { display: true, text: "Bütçe" } }, y: { title: { display: true, text: "DP'ye göre amaç değeri farkı (%) — küçük daha iyi" }, suggestedMin: 0 } },
+      scales: { x: { title: { display: true, text: "Bütçe" } }, y: { title: { display: true, text: "DP'ye göre amaç değeri farkı (%) - küçük daha iyi" }, suggestedMin: 0 } },
       plugins: {
         legend: { position: "bottom" },
         tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: %${fmtNum(ctx.parsed.y, 2)} (${ctx.dataset.label.startsWith("Greedy") ? "Greedy" : "Lagrangian"} DP'den bu kadar daha kötü amaç değeri)` } },
       },
     },
   });
-  let gh = `<thead><tr><th>Bütçe</th><th>Greedy ΔWPSNR</th><th>Greedy Δamaç</th><th>Lagrangian ΔWPSNR</th><th>Lagrangian Δamaç</th><th>Uniform ΔWPSNR</th><th>Uniform Δamaç</th></tr></thead><tbody>`;
+  let gh = `<thead><tr><th>Bütçe</th><th>Greedy WPSNR farkı</th><th>Greedy amaç farkı</th><th>Lagrangian WPSNR farkı</th><th>Lagrangian amaç farkı</th><th>Uniform WPSNR farkı</th><th>Uniform amaç farkı</th></tr></thead><tbody>`;
   budgets.forEach((b, i) => {
-    const cell = (arr, suffix, d) => arr[i] == null ? "—" : (arr[i] >= 0 ? "+" : "") + fmtNum(arr[i], d) + suffix;
+    const cell = (arr, suffix, d) => arr[i] == null ? "-" : (arr[i] >= 0 ? "+" : "") + fmtNum(arr[i], d) + suffix;
     gh += `<tr><td><b>${b} KB</b></td>
       <td class="${gaps.greedy.wpsnr_gap_db[i] >= 0 && gaps.greedy.wpsnr_gap_db[i] < 0.05 ? "best" : ""}">${cell(gaps.greedy.wpsnr_gap_db, " dB", 2)}</td><td>${cell(gaps.greedy.objective_gap_pct, "%", 2)}</td>
       <td class="${gaps.lagrangian.wpsnr_gap_db[i] >= 0 && gaps.lagrangian.wpsnr_gap_db[i] < 0.05 ? "best" : ""}">${cell(gaps.lagrangian.wpsnr_gap_db, " dB", 2)}</td><td>${cell(gaps.lagrangian.objective_gap_pct, "%", 2)}</td>
@@ -1635,10 +1635,10 @@ function renderExternal(ext) {
   let html = `<thead><tr><th>Bütçe</th><th>JPEG q</th><th>JPEG boyut</th><th>JPEG PSNR</th><th>JPEG SSIM</th><th>Modern boyut</th><th>Modern PSNR</th><th>Modern SSIM</th><th>Modern WPSNR</th><th>Uniform PSNR</th><th>Uniform SSIM</th></tr></thead><tbody>`;
   ext.budgets_kb.forEach((b, i) => {
     html += `<tr><td><b>${b} KB</b></td>
-      <td>${ext.jpeg_quality[i] == null ? "—" : ext.jpeg_quality[i]}</td>
-      <td>${ext.jpeg_bytes[i] == null ? "—" : fmtKb(ext.jpeg_bytes[i])}</td>
-      <td>${ext.jpeg_psnr[i] == null ? "—" : fmtNum(ext.jpeg_psnr[i], 2)}</td>
-      <td>${ext.jpeg_ssim[i] == null ? "—" : fmtNum(ext.jpeg_ssim[i], 4)}</td>
+      <td>${ext.jpeg_quality[i] == null ? "-" : ext.jpeg_quality[i]}</td>
+      <td>${ext.jpeg_bytes[i] == null ? "-" : fmtKb(ext.jpeg_bytes[i])}</td>
+      <td>${ext.jpeg_psnr[i] == null ? "-" : fmtNum(ext.jpeg_psnr[i], 2)}</td>
+      <td>${ext.jpeg_ssim[i] == null ? "-" : fmtNum(ext.jpeg_ssim[i], 4)}</td>
       <td>${fmtKb(ext.modern_bytes[i])}</td>
       <td class="${ext.jpeg_psnr[i] != null && ext.modern_psnr[i] > ext.jpeg_psnr[i] ? "best" : ""}">${fmtNum(ext.modern_psnr[i], 2)}</td>
       <td>${fmtNum(ext.modern_ssim[i], 4)}</td>

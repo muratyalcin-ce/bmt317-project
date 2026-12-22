@@ -1,9 +1,16 @@
-"""Görsel modu uçtan uca: RD bağlamı -> tahsis -> gerçek .bmb -> decode -> metrik.
+"""Görsel modunu baştan sona çalıştıran yardımcı katman.
 
-Tüm sayılar koddan gelir: dosya boyutları gerçek .bmb baytları, PSNR/SSIM/WPSNR
-gerçek decode edilmiş görüntüden hesaplanır. RD eğrisi noktaları aynı RD
-tablosundan (tahmini WPSNR/PSNR) hızlıca çıkarılır; seçili bütçedeki sonuçlar
-her zaman gerçek kodlama + decode ile doğrulanır.
+Dashboard bir görsel ve bütçe istediğinde bu dosya devreye girer. Önce görselin
+RD bağlamı önbellekten yüklenir. Sonra seçilen yöntemlerle bütçe karolara
+dağıtılır. Her yöntem için gerçek bir .bmb dosyası üretilir. Bu dosya kendi
+decoder'ımızla tekrar açılır ve PSNR, SSIM ile WPSNR değerleri bu çözülmüş
+görüntüden ölçülür. Dosya boyutu da gerçek bayt sayısıdır. Böylece ekranda
+görünen bütün sayılar koddan ve gerçek işlemlerden gelir.
+
+RD eğrisi grafiğindeki ara noktalar RD tablosundan hızlıca tahmin edilir.
+Çünkü on bütçenin her biri için ayrıca dosya üretip çözmek demoyu yavaşlatır.
+Seçili bütçenin sonuçları ise her zaman gerçek kodlama ve çözme işlemiyle
+doğrulanır.
 """
 import json
 import os
@@ -42,7 +49,13 @@ def context_pickle(sample_id):
 
 
 def get_context(sample_id, verbose=False):
-    """RD bağlamını bellek/disk önbelleğinden yükler; yoksa inşa eder."""
+    """Görselin RD bağlamını önbellekten yükler, yoksa yeniden hesaplar.
+
+RD bağlamı görüntünün bütün karoları ve modları için ölçüm sonuçlarını tutar.
+Bu tabloyu her istekte baştan çıkarmak zaman alır. Bu yüzden ilk hesaptan
+sonra hem bellekte hem de diskte saklanır. Disk önbelleği sayesinde sunucu
+yeniden başlasa bile aynı görsel için bekleme süresi kısalır.
+"""
     if sample_id in _CACHE:
         return _CACHE[sample_id]
     sample = get_sample(sample_id)
@@ -77,7 +90,13 @@ def _wbounds(ctx):
 
 
 def _predicted_metrics(ctx, sel):
-    """RD tablosundan hızlı tahmini PSNR/WPSNR (gerçek kodlamasız)."""
+    """Seçilen modlar için RD tablosundan hızlı bir kalite tahmini yapar.
+
+Buradaki değerler gerçek bir dosya üretilmeden yalnızca tablodaki hata
+toplamlarından hesaplanır. Grafikleri çizerken ve bütçe eğrisini oluştururken
+bu hızlı tahmin kullanılır. Seçili bütçenin nihai sonucu ise gerçek kodlama
+ve çözme ile ayrıca ölçülür.
+"""
     T = ctx["n_tiles"]
     ts = ctx["tile_size"]
     idx = np.arange(T)
@@ -91,7 +110,13 @@ def _predicted_metrics(ctx, sel):
 
 
 def compute_curves(sample_id, force=False):
-    """Bütçe-WPSNR/PSNR eğrileri (4 yöntem, RD tablosundan, hızlı)."""
+    """Farklı bütçelerde dört yöntemin kalite eğrisini hazırlar.
+
+Bütçe aralığı en düşük ve en yüksek dosya boyutları arasında logaritmik
+olarak örneklenir. Her örnek bütçe için dört tahsis yöntemi çalıştırılır.
+Kalite değerleri RD tablosundan hızlıca hesaplanır. Ortaya çıkan eğri
+dashboarddaki bütçe ve kalite grafiğinde kullanılır.
+"""
     if not force and sample_id in _CURVE_MEM:
         return _CURVE_MEM[sample_id]
     path = os.path.join(config.CURVE_DIR, "%s.json" % sample_id)
@@ -109,7 +134,8 @@ def compute_curves(sample_id, force=False):
     sumw = float(ctx["weights"].sum())
     min_b = ctx["min_budget_bytes"]
     max_b = ctx["max_budget_bytes"]
-    # min_budget_bytes zaten en düşük modun sığdığı bütçe; biraz üstünden başla
+    # En düşük modun sığdığı bütçe taban noktasıdır. Eğriye biraz üstünden
+    # başlıyoruz ki ilk noktalar boş ya da anlamsız kalmasın.
     lo_kb = max(min_b / 1024.0, 1.0) * 1.03
     hi_kb = max_b / 1024.0
     budgets_kb = sorted(set(round(float(x), 2) for x in np.geomspace(lo_kb, hi_kb, 10)))
@@ -172,7 +198,14 @@ def solve_allocation(method, costs, dists, payload, hull_cache=None):
 
 def solve_image(sample_id, budget_kb, methods=("uniform", "greedy", "lagrangian", "dp"),
                 save_images=True, include_curves=True, decode_images=True):
-    """Bir görsel + bütçe için tüm yöntemleri çalıştırır; dashboard yanıtı döner."""
+    """Bir görsel ve bütçe için dört yöntemin sonucunu üretir.
+
+Her yöntem için şu adımlar izlenir. Önce tahsis yöntemi karoların modlarını
+seçer. Seçilen modlarla gerçek .bmb dosyası kodlanır. Dosya hemen çözülür ve
+kalite metrikleri ölçülür. Sonuçlar dashboardun kullanacağı biçimde bir
+sözlükte toplanır. Ayrıca RD düzlemindeki noktalar ve bütçe eğrileri gibi
+görselleştirme verileri de bu yanıta eklenir.
+"""
     sample = get_sample(sample_id)
     ctx = get_context(sample_id)
     rgb = load_rgb(sample)
@@ -208,7 +241,8 @@ def solve_image(sample_id, budget_kb, methods=("uniform", "greedy", "lagrangian"
         data, payloads = encode_context(ctx, padded, sel)
         encode_ms = (time.perf_counter() - t0) * 1000.0
         file_bytes = len(data)
-        # Gerçek decode + doğrulama
+        # Dosyayı sanki diskten okunuyormuş gibi baştan çözüyoruz. Metrikler
+        # bu gerçek çözme çıktısı üzerinden hesaplanır.
         t0 = time.perf_counter()
         decoded, info = parse_bmb(data, return_payloads=True)
         decode_ms = (time.perf_counter() - t0) * 1000.0
@@ -219,7 +253,8 @@ def solve_image(sample_id, budget_kb, methods=("uniform", "greedy", "lagrangian"
         metric_ms = (time.perf_counter() - t0) * 1000.0
         pred_p, pred_wp = _predicted_metrics(ctx, sel)
         sym_stats = symbols_for_selection(ctx, padded, sel)
-        # Karo bazlı çıktılar (görselleştirme için)
+        # Arayüzde karo haritasını ve kalite katmanını çizebilmek için her
+        # karonun seçilen modunu, boyutunu ve hatasını da yanıta ekliyoruz.
         tile_sse = ctx["SSE"][idx, sel]
         tile_modes = sel.astype(int).tolist()
         tile_bytes = ctx["bytes"][idx, sel].astype(int).tolist()
@@ -276,10 +311,12 @@ def solve_image(sample_id, budget_kb, methods=("uniform", "greedy", "lagrangian"
             entry["memory_mb"] = round(float(alloc.get("memory_mb", 0.0)), 3)
             entry["note"] = alloc.get("note")
         results[method] = entry
-    # Bellekte tutulan büyük geçici dizileri yanıttan çıkar
+    # Yanıt JSON olarak tarayıcıya gönderilir. Bu yüzden yalnızca gerekli
+    # alanlar kalmalı. Büyük geçici dizileri yanıttan çıkarıyoruz.
     for m in results:
         results[m].pop("_decoded_padded", None)
-    # RD düzlemi için karo noktaları (tüm karolar)
+    # RD düzleminde her karonun maliyet ve bozulma noktaları gösterilecek.
+    # Hangi noktaların dışbükey zarf üzerinde olduğunu da burada işaretliyoruz.
     hulls = hull_cache
     rd_tiles = []
     for t in range(T):
@@ -324,7 +361,13 @@ def solve_image(sample_id, budget_kb, methods=("uniform", "greedy", "lagrangian"
 
 
 def huffman_fixed_for_selection(sample_id, selection):
-    """Seçilen modlar için Huffman vs 8-bit sabit kod karşılaştırması."""
+    """Aynı sembolleri Huffman ve sabit uzunluklu kodla karşılaştırır.
+
+Deney sekmesinde Huffman kodlamanın ne kadar kazanç sağladığını göstermek
+için bu fonksiyon kullanılır. Semboller bir kez sabit kodla, bir kez de
+Huffman kodlarıyla hesaplanır. Aradaki fark yalnızca entropi kodlamasından
+gelir.
+"""
     ctx = get_context(sample_id)
     padded = padded_image(sample_id)
     return symbols_for_selection(ctx, padded, np.asarray(selection, dtype=np.int64))

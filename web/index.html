@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BMT317 · İçerik Duyarlı Adaptif Sıkıştırma ve Bit Bütçesi Motoru</title>
+  <title>BMT317 - İçerik Duyarlı Adaptif Sıkıştırma ve Bit Bütçesi Motoru</title>
   <link rel="stylesheet" href="/vendor/fonts/plex.css">
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -32,13 +32,13 @@
     <section class="control-card">
       <div class="control-row">
         <div class="control-block grow">
-          <div class="label">1 · Önce bir görsel seçin</div>
+          <div class="label">1. Önce bir görsel seçin</div>
           <div class="sample-list" id="sample-list"></div>
         </div>
       </div>
       <div class="control-row budget-row">
         <div class="control-block grow">
-          <div class="label">2 · Bit bütçesini belirleyin <span class="label-hint">(bant genişliği ile süreyi çarpıyoruz, başlık için gereken payı da düşüyoruz)</span></div>
+          <div class="label">2. Bit bütçesini belirleyin <span class="label-hint">(bant genişliği ile süreyi çarpıyoruz, başlık için gereken payı da düşüyoruz)</span></div>
           <div class="preset-list" id="preset-list"></div>
           <div class="slider-wrap">
             <input type="range" id="budget-slider" min="3" max="240" step="1" value="47">
@@ -70,7 +70,7 @@
         <div class="card-head">
           <div>
             <h2>Görüntüyü önce karolara bölüp önemli yerleri buluyoruz</h2>
-            <p class="muted" id="original-meta">—</p>
+            <p class="muted" id="original-meta">-</p>
           </div>
           <div class="toggles">
             <label class="toggle"><input type="checkbox" id="toggle-grid" checked> Karo sınırlarını göster</label>
@@ -84,10 +84,10 @@
           </div>
           <aside class="orig-side">
             <h3>Bir karonun önemi nasıl hesaplanıyor?</h3>
-            <div class="formula">w<sub>i</sub> = 0.25 + 0.75 · normalize(
-              <span class="c-grad">0.45·gradyan</span> +
-              <span class="c-var">0.35·varyans</span> +
-              <span class="c-cen">0.20·merkez</span>)</div>
+            <div class="formula">w<sub>i</sub> = 0.25 + 0.75 * normalize(
+              <span class="c-grad">0.45*gradyan</span> +
+              <span class="c-var">0.35*varyans</span> +
+              <span class="c-cen">0.20*merkez</span>)</div>
             <ul class="mini-list">
               <li><b>Gradyan enerjisi (|dx| + |dy|):</b> Kenarları, yazıları ve mimari detayları yakalamamıza yardım ediyor.</li>
               <li><b>Yerel varyans:</b> Karonun içindeki doku ne kadar hareketliyse bu değer o kadar yükseliyor.</li>
@@ -96,7 +96,7 @@
             </ul>
             <div class="legend-row">
               <div class="gradient-bar importance-gradient"></div>
-              <div class="legend-labels"><span>0.25 · az önemli</span><span>1.00 · çok önemli</span></div>
+              <div class="legend-labels"><span>0.25 (az önemli)</span><span>1.00 (çok önemli)</span></div>
             </div>
             <h3 style="margin-top:14px">En çok öne çıkan beş karo</h3>
             <div id="top-tiles" class="top-tiles"></div>
@@ -150,19 +150,19 @@
         </div>
         <div class="anim-panel">
           <div class="anim-controls">
-            <button class="btn primary" id="anim-play">▶ Başlat</button>
+            <button class="btn primary" id="anim-play">Başlat</button>
             <button class="btn" id="anim-step">Tek adım ilerle</button>
-            <button class="btn" id="anim-reset">⟲ Baştan başla</button>
+            <button class="btn" id="anim-reset">Baştan başla</button>
             <select id="anim-speed" class="select">
-              <option value="120">Yavaş (1×)</option>
-              <option value="40" selected>Normal (3×)</option>
-              <option value="12">Hızlı (10×)</option>
+              <option value="120">Yavaş (1x)</option>
+              <option value="40" selected>Normal (3x)</option>
+              <option value="12">Hızlı (10x)</option>
               <option value="0">Bir anda bitir</option>
             </select>
           </div>
           <div class="anim-progress">
             <div class="progress-bar"><div id="anim-progress-fill"></div></div>
-            <div class="progress-text" id="anim-progress-text">—</div>
+            <div class="progress-text" id="anim-progress-text">-</div>
           </div>
           <div class="anim-step-box" id="anim-step-info">Başlat'a bastığınızda ilk yükseltmeyle birlikte bütçenin nasıl dolmaya başladığını göreceksiniz.</div>
           <div class="anim-stats" id="anim-stats"></div>
@@ -188,7 +188,7 @@
         </div>
         <div class="card chart-card">
           <h3>Ham görüntüden .bmb dosyasına: ara adımlar</h3>
-          <p class="muted small">Seçtiğiniz yöntem için dosyanın ham RGB görüntüden başlayıp <code>.bmb</code> hâline gelene kadar hangi ara büyüklüklerden geçtiğini görüyorsunuz. Kuantize katsayı ve sabit kod değerleri temsili ara adımlar; asıl fark Huffman payload'ı ile nihai dosya arasında ortaya çıkıyor.</p>
+          <p class="muted small">Seçtiğiniz yöntem için dosyanın ham RGB görüntüden başlayıp <code>.bmb</code> haline gelene kadar hangi ara büyüklüklerden geçtiğini görüyorsunuz. Kuantize katsayı ve sabit kod değerleri temsili ara adımlar; asıl fark Huffman payload'ı ile nihai dosya arasında ortaya çıkıyor.</p>
           <div class="wf-select"><label>Hangi yöntem için gösterilsin?
             <select id="waterfall-method" class="select">
               <option value="lagrangian">Modern (Lagrangian)</option>
@@ -205,26 +205,26 @@
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>Modern yöntemin arkasındaki fikir: RD düzlemi ve λ</h2>
-            <p class="muted">Grafikteki her nokta bir aday modu temsil ediyor. Yatay eksen o modun kaç bayt tuttuğunu, dikey eksen ise ağırlıklı bozulmayı gösteriyor. Mor çizgi alt dışbükey zarfı, kesikli turuncu çizgi ise eğimi <b>−λ/A</b> olan teğeti çiziyor. Kısacası λ, bu görüntüde bitin ne kadar pahalı olduğunu söylüyor.</p>
+            <h2>Modern yöntemin arkasındaki fikir: RD düzlemi ve lambda</h2>
+            <p class="muted">Grafikteki her nokta bir aday modu temsil ediyor. Yatay eksen o modun kaç bayt tuttuğunu, dikey eksen ise ağırlıklı bozulmayı gösteriyor. Mor çizgi alt dışbükey zarfı, kesikli turuncu çizgi ise eğimi <b>-lambda/A</b> olan teğeti çiziyor. Kısacası lambda, bu görüntüde bitin ne kadar pahalı olduğunu söylüyor.</p>
           </div>
           <div class="rd-controls">
-            <button class="btn" id="rd-prev">◀</button>
+            <button class="btn" id="rd-prev">&lt;</button>
             <input type="range" id="rd-tile-slider" min="0" max="191" step="1" value="0">
-            <button class="btn" id="rd-next">▶</button>
+            <button class="btn" id="rd-next">&gt;</button>
           </div>
         </div>
         <div class="rd-grid">
           <div class="chart-box rd-chart-box"><canvas id="chart-rdplane"></canvas></div>
           <aside class="rd-side">
-            <div class="rd-tile-title" id="rd-tile-info">Karo #—</div>
-            <div class="kv"><span>Seçilen λ</span><b id="rd-lambda-info">—</b></div>
-            <div class="kv"><span>Karonun alanı (A)</span><b id="rd-area-info">—</b></div>
-            <div class="kv"><span>Teğetin eğimi (−λ/A)</span><b id="rd-slope-info">—</b></div>
+            <div class="rd-tile-title" id="rd-tile-info">Karo #-</div>
+            <div class="kv"><span>Seçilen lambda</span><b id="rd-lambda-info">-</b></div>
+            <div class="kv"><span>Karonun alanı (A)</span><b id="rd-area-info">-</b></div>
+            <div class="kv"><span>Teğetin eğimi (-lambda/A)</span><b id="rd-slope-info">-</b></div>
             <div class="rd-selections" id="rd-selections"></div>
             <div class="rd-help">
-              <p><b>Peki bu neden işe yarıyor?</b> λ'ya bitin gölge fiyatı diyebiliriz. Her karo, <code>D<sub>i</sub>(m) + λ·R<sub>i</sub>(m)</code> ifadesini en küçük yapan modu diğer karolardan bağımsız olarak seçiyor. λ büyüdükçe bit pahalılaşıyor ve daha az harcanıyor; λ küçüldükçe daha fazla kaliteye izin veriliyor.</p>
-              <p>Toplam bit miktarı λ arttıkça düzenli olarak azalıyor; bu yüzden bütçeyi aşmayan en küçük λ'yı <b>binary search</b> ile arıyoruz. İşlem bittiğinde hâlâ boşta bütçe kaldıysa zarf üzerindeki sonraki noktalarla küçük bir greedy tamamlama yapıyoruz.</p>
+              <p><b>Peki bu neden işe yarıyor?</b> lambda'ya bitin gölge fiyatı diyebiliriz. Her karo, <code>D<sub>i</sub>(m) + lambda*R<sub>i</sub>(m)</code> ifadesini en küçük yapan modu diğer karolardan bağımsız olarak seçiyor. lambda büyüdükçe bit pahalılaşıyor ve daha az harcanıyor; lambda küçüldükçe daha fazla kaliteye izin veriliyor.</p>
+              <p>Toplam bit miktarı lambda arttıkça düzenli olarak azalıyor; bu yüzden bütçeyi aşmayan en küçük lambda'yı <b>binary search</b> ile arıyoruz. İşlem bittiğinde hala boşta bütçe kaldıysa zarf üzerindeki sonraki noktalarla küçük bir greedy tamamlama yapıyoruz.</p>
             </div>
           </aside>
         </div>
@@ -254,29 +254,29 @@
           <div class="card-head">
             <div>
               <h2>Üç videoyu aynı anda oynatıp yan yana karşılaştırın</h2>
-              <p class="muted" id="video-meta-line">—</p>
+              <p class="muted" id="video-meta-line">-</p>
             </div>
           </div>
           <div class="video-grid">
             <div class="video-cell">
-              <div class="video-title">Orijinal <span class="badge gray" id="vbadge-orig">—</span></div>
+              <div class="video-title">Orijinal <span class="badge gray" id="vbadge-orig">-</span></div>
               <video id="video-orig" muted playsinline preload="auto" src="/assets/clip.mp4"></video>
             </div>
             <div class="video-cell">
-              <div class="video-title">Uniform baseline <span class="badge amber" id="vbadge-uniform">—</span></div>
+              <div class="video-title">Uniform baseline <span class="badge amber" id="vbadge-uniform">-</span></div>
               <video id="video-uniform" muted playsinline preload="auto"></video>
             </div>
             <div class="video-cell">
-              <div class="video-title">Modern: Lagrangian RDO <span class="badge violet" id="vbadge-modern">—</span></div>
+              <div class="video-title">Modern: Lagrangian RDO <span class="badge violet" id="vbadge-modern">-</span></div>
               <video id="video-modern" muted playsinline preload="auto"></video>
             </div>
           </div>
           <div class="video-controls">
-            <button class="btn primary" id="video-play">▶ Oynat</button>
+            <button class="btn primary" id="video-play">Oynat</button>
             <input type="range" id="video-seek" min="0" max="39" step="1" value="0">
             <span class="video-time" id="video-frame-label">Kare 0 / 39</span>
-            <button class="btn small" id="video-prev">◀</button>
-            <button class="btn small" id="video-next">▶</button>
+            <button class="btn small" id="video-prev">&lt;</button>
+            <button class="btn small" id="video-next">&gt;</button>
           </div>
           <p class="muted small">Oynatıcılar yalnızca sonucu izlemeniz için burada; mp4 dosyası görüntüleme kolaylığı sağlıyor. Ölçtüğümüz gerçek sıkıştırılmış boyut ise kendi ürettiğimiz <code>.bmv</code> bit akışının bayt sayısı.</p>
         </section>
@@ -285,7 +285,7 @@
           <div class="card-head">
             <div>
               <h2>Seçili kareye yakından bakın</h2>
-              <p class="muted" id="video-frame-psnr">—</p>
+              <p class="muted" id="video-frame-psnr">-</p>
             </div>
           </div>
           <div class="video-frame-grid" id="video-frame-images"></div>
@@ -347,7 +347,7 @@
   <!-- 3) DENEYLER SEKMESİ                                                   -->
   <!-- ===================================================================== -->
   <main class="tab-panel" id="tab-experiments">
-    <div id="exp-loading" class="loading-inline">Deney sonuçları yükleniyor…</div>
+    <div id="exp-loading" class="loading-inline">Deney sonuçları yükleniyor...</div>
     <div id="exp-content" class="hidden">
       <section class="card">
         <div class="card-head">
@@ -364,8 +364,8 @@
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>A · Ölçeklenebilirlik: neden DP yerine Lagrangian RDO?</h2>
-            <p class="muted">Burada sentetik ama gerçekçi RD tabloları kullandık ve karo sayısını 100'den 50.000'e çıkardık. Grafikte Greedy, Lagrangian ve DP'nin sürelerini log-log ölçekte görüyorsunuz. DP'nin maliyeti <code>O(T·B·L)</code> olduğu için bütçe birimleri büyüdükçe hızla ağırlaşıyor; bellek ya da süre sınırına takıldığımız noktaları gizlemedik, tabloda ayrıca işaretledik. Karo sayısı büyüdükçe Lagrangian ile DP'nin aynı seçimi bulması şaşırtıcı değil; bu ölçekte asıl fark kaliteden çok süre ve bellekte ortaya çıkıyor. Aradaki farkı görmek için aşağıdaki küçük ama zor örneklere de bakabilirsiniz.</p>
+            <h2>A. Ölçeklenebilirlik: neden DP yerine Lagrangian RDO?</h2>
+            <p class="muted">Burada sentetik ama gerçekçi RD tabloları kullandık ve karo sayısını 100'den 50.000'e çıkardık. Grafikte Greedy, Lagrangian ve DP'nin sürelerini log-log ölçekte görüyorsunuz. DP'nin maliyeti <code>O(T * B * L)</code> olduğu için bütçe birimleri büyüdükçe hızla ağırlaşıyor; bellek ya da süre sınırına takıldığımız noktaları gizlemedik, tabloda ayrıca işaretledik. Karo sayısı büyüdükçe Lagrangian ile DP'nin aynı seçimi bulması şaşırtıcı değil; bu ölçekte asıl fark kaliteden çok süre ve bellekte ortaya çıkıyor. Aradaki farkı görmek için aşağıdaki küçük ama zor örneklere de bakabilirsiniz.</p>
           </div>
         </div>
         <div class="two-col-chart">
@@ -379,7 +379,7 @@
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>B · Optimalite farkı: Greedy ve Modern optimuma ne kadar yakın?</h2>
+            <h2>B. Optimalite farkı: Greedy ve Modern optimuma ne kadar yakın?</h2>
             <p class="muted" id="optimality-desc">Aynı görselde ve aynı bütçelerde dört yöntemi yan yana koyduk. DP referansı, bütçeyi bayt cinsinden küçük birimlere böldüğümüz modelde tam optimal sonucu veriyor; WPSNR farklarını da bu referansa göre hesaplıyoruz.</p>
           </div>
         </div>
@@ -396,7 +396,7 @@
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>C · Harici referans: kendi codec'imiz Pillow JPEG'in neresinde?</h2>
+            <h2>C. Harici referans: kendi codec'imiz Pillow JPEG'in neresinde?</h2>
             <p class="muted">Pillow'un JPEG kodlayıcısını, kalite parametresini binary search ile ayarlayarak aynı dosya boyutuna getirdik. Buradaki tek amacımız dürüst bir kıyas noktası görmek; hazır kütüphane yalnızca referans olarak kullanılıyor, çekirdek codec tamamen bize ait.</p>
           </div>
         </div>
@@ -410,7 +410,7 @@
       <section class="card">
         <div class="card-head">
           <div>
-            <h2>D · Huffman kodlama bize ne kazandırdı?</h2>
+            <h2>D. Huffman kodlama bize ne kazandırdı?</h2>
             <p class="muted">Aynı sembol dizisini bir kez 8 bitlik sabit kodlarla, bir kez de kanonik Huffman ile yazdık. İki boyut arasındaki fark tamamen entropi kodlamasından geliyor; başka hiçbir şeyi değiştirmedik.</p>
           </div>
         </div>
@@ -432,17 +432,17 @@
       </div>
       <div class="pipeline">
         <div class="pipe-step"><div class="pipe-icon">01</div><b>Görsel / Video</b><span>Görsel ya da video kareleri RGB olarak okunuyor.</span></div>
-        <div class="pipe-arrow">→</div>
-        <div class="pipe-step"><div class="pipe-icon">02</div><b>İçerik Analizi</b><span>Görüntü 64×64 karolara bölünüyor ve her karonun önem ağırlığı çıkarılıyor.</span></div>
-        <div class="pipe-arrow">→</div>
+        <div class="pipe-arrow">-></div>
+        <div class="pipe-step"><div class="pipe-icon">02</div><b>İçerik Analizi</b><span>Görüntü 64x64 karolara bölünüyor ve her karonun önem ağırlığı çıkarılıyor.</span></div>
+        <div class="pipe-arrow">-></div>
         <div class="pipe-step"><div class="pipe-icon">03</div><b>Aday Mod Merdiveni</b><span>Her karo için farklı çözünürlük ve kalite seçenekleri hazırlanıyor.</span></div>
-        <div class="pipe-arrow">→</div>
+        <div class="pipe-arrow">-></div>
         <div class="pipe-step"><div class="pipe-icon">04</div><b>RD Tablosu</b><span>Her karo ve mod gerçekten kodlanıyor; maliyet ile bozulma ölçülüyor.</span></div>
-        <div class="pipe-arrow">→</div>
+        <div class="pipe-arrow">-></div>
         <div class="pipe-step"><div class="pipe-icon">05</div><b>Bütçe Tahsisi</b><span>Dört tahsis yöntemi aynı tabloyu kullanarak bütçeyi karolara paylaştırıyor.</span></div>
-        <div class="pipe-arrow">→</div>
+        <div class="pipe-arrow">-></div>
         <div class="pipe-step"><div class="pipe-icon">06</div><b>Mini-JPEG Codec</b><span>Seçilen modlarla DCT, kuantizasyon, RLE ve Huffman uygulanıyor.</span></div>
-        <div class="pipe-arrow">→</div>
+        <div class="pipe-arrow">-></div>
         <div class="pipe-step"><div class="pipe-icon">07</div><b>Decoder + Metrikler</b><span>Kendi decoder'ımız dosyayı açıyor; kalite metrikleri ve boyut ölçülüyor.</span></div>
       </div>
     </section>
@@ -463,7 +463,7 @@
             <tr>
               <td><b class="c-amber">Uniform + Binary Search</b></td>
               <td>Arama (Binary Search)</td>
-              <td><code>O(T · log L)</code></td>
+              <td><code>O(T * log L)</code></td>
               <td><code>O(1)</code> ek</td>
               <td>Bütün karolara aynı modu veriyoruz. Mod listesi toplam maliyete göre sıralı olduğu için bütçeyi aşmayan en yüksek modu binary search ile bulmak yeterli oluyor.</td>
               <td>Bu yöntem içerikten hiç haberdar değil; bu yüzden iyi bir başlangıç noktası ve karşılaştırma ölçütü. Çoğu zaman bir sonraki moda atlamaya bütçe yetmediği için paranın bir kısmı boşta kalıyor.</td>
@@ -471,26 +471,26 @@
             <tr>
               <td><b class="c-sky">Greedy Artımlı Tahsis</b></td>
               <td>Açgözlü (Greedy) + Max-Heap</td>
-              <td><code>O(T · L · log T)</code></td>
-              <td><code>O(T · L)</code></td>
+              <td><code>O(T * L * log T)</code></td>
+              <td><code>O(T * L)</code></td>
               <td>Her karo en düşük maliyetli modda başlıyor. Bir sonraki adımda hangi karo için eklenen bayt başına en çok bozulma azalması sağlanıyorsa onu yükseltiyoruz; bunun için bir max-heap kullanıyoruz. Bütçe bir sonraki yükseltmeye yetmeyince duruyoruz.</td>
               <td>İçeriği ilk kez hesaba katan yöntem bu; hızlı çalışıyor ve animasyonu izlemesi keyifli. Ancak yükseltmeler birbirine bağlı olduğu için her zaman en iyi çözümü bulamıyor.</td>
             </tr>
             <tr>
               <td><b class="c-violet">Lagrangian RDO</b></td>
-              <td>Dışbükey zarf + λ (modern optimizasyon)</td>
-              <td><code>~O(T · L · K)</code><br><span class="muted small">K ≈ 40–55 λ denemesi + zarf O(T·L)</span></td>
-              <td><code>O(T · L)</code></td>
-              <td>Her karonun (R, D) noktalarından alt dışbükey zarfı stack ile çıkarıyoruz. Sabit bir λ için her karo, <code>D + λR</code> ifadesini en küçük yapan modu bağımsız olarak seçiyor. Toplam maliyet λ arttıkça azaldığı için bütçeyi aşmayan en küçük λ'yı binary search ile buluyoruz; artan bütçe kalırsa zarf üzerinde küçük bir greedy tamamlama yapıyoruz.</td>
+              <td>Dışbükey zarf + lambda (modern optimizasyon)</td>
+              <td><code>~O(T * L * K)</code><br><span class="muted small">K ~ 40-55 lambda denemesi + zarf O(T*L)</span></td>
+              <td><code>O(T * L)</code></td>
+              <td>Her karonun (R, D) noktalarından alt dışbükey zarfı stack ile çıkarıyoruz. Sabit bir lambda için her karo, <code>D + lambdaR</code> ifadesini en küçük yapan modu bağımsız olarak seçiyor. Toplam maliyet lambda arttıkça azaldığı için bütçeyi aşmayan en küçük lambda'yı binary search ile buluyoruz; artan bütçe kalırsa zarf üzerinde küçük bir greedy tamamlama yapıyoruz.</td>
               <td>Bu, H.264, HEVC ve AV1 gibi codec'lerin mod seçiminde kullandığı RDO mantığının sade bir karşılığı. Bütçe biriminin büyüklüğünden bağımsız çalıştığı için ölçeklenmesi de kolay.</td>
             </tr>
             <tr>
               <td><b class="c-green">DP Referans</b></td>
               <td>Dinamik Programlama (Multiple-Choice Knapsack)</td>
-              <td><code>O(T · B<sub>u</sub> · L)</code><br><span class="muted small">pseudo-polynomial</span></td>
-              <td><code>O(T · B<sub>u</sub>)</code></td>
+              <td><code>O(T * B<sub>u</sub> * L)</code><br><span class="muted small">pseudo-polynomial</span></td>
+              <td><code>O(T * B<sub>u</sub>)</code></td>
               <td>Bütçeyi <code>u</code> baytlık birimlere bölüp maliyetleri yukarı yuvarlıyoruz. <code>dp[t][b]</code> tablosunda ilk t karo için b birimlik bütçeyle ulaşılabilecek en düşük bozulmayı tutuyoruz ve seçimleri geri izleyerek çözümü kuruyoruz. İç döngüyü numpy ile vektörize ettik.</td>
-              <td>Bu yöntem, “Greedy ve modern yöntem optimuma ne kadar yakın?” sorusunun cevabını veriyor. Ne yazık ki belleği <code>T · B<sub>u</sub></code> ile büyüdüğü için büyük problemlerde duvara çarpıyor; bunu ölçeklenebilirlik grafiğinde gösteriyoruz.</td>
+              <td>Bu yöntem, "Greedy ve modern yöntem optimuma ne kadar yakın?" sorusunun cevabını veriyor. Ne yazık ki belleği <code>T * B<sub>u</sub></code> ile büyüdüğü için büyük problemlerde duvara çarpıyor; bunu ölçeklenebilirlik grafiğinde gösteriyoruz.</td>
             </tr>
           </tbody>
         </table>
@@ -501,12 +501,12 @@
       <div class="card">
         <h3>Codec içindeki algoritmalar (hepsi bize ait)</h3>
         <ul class="algo-list">
-          <li><b>2B DCT (8×8):</b> Her bloğa <code>F = C · f · C<sup>T</sup></code> dönüşümünü uyguluyoruz. Blok boyu sabit 8×8 olduğu için maliyet <code>O(B·8³)</code>, yani pratikte <code>O(B)</code> oluyor; kosinüs matrisini bir kere hesaplayıp tekrar kullanıyoruz.</li>
+          <li><b>2B DCT (8x8):</b> Her bloğa <code>F = C * f * C<sup>T</sup></code> dönüşümünü uyguluyoruz. Blok boyu sabit 8x8 olduğu için maliyet <code>O(B*8^3)</code>, yani pratikte <code>O(B)</code> oluyor; kosinüs matrisini bir kere hesaplayıp tekrar kullanıyoruz.</li>
           <li><b>Kuantizasyon ve zigzag:</b> JPEG T.81'deki taban tabloları Q değerine göre ölçekliyoruz ve katsayıları zigzag sırasına diziyoruz. Bu adım blok başına <code>O(64)</code>, yani doğrusal.</li>
-          <li><b>RLE (sıfır koşusu):</b> DC katsayılarını önceki blokla farkını alarak, AC katsayılarını ise (run, size) çiftleri hâlinde yazıyoruz. Uzun sıfır dizileri ZRL ile, blok sonu ise EOB ile kısaltılıyor.</li>
+          <li><b>RLE (sıfır koşusu):</b> DC katsayılarını önceki blokla farkını alarak, AC katsayılarını ise (run, size) çiftleri halinde yazıyoruz. Uzun sıfır dizileri ZRL ile, blok sonu ise EOB ile kısaltılıyor.</li>
           <li><b>Kanonik Huffman:</b> Bütün karolar ve modlar için tek bir frekans tablosu çıkarıyoruz; ağacı <code>heapq</code> ile açgözlü biçimde birleştiriyoruz. Toplam 194 sembol var ve kod uzunlukları dosya başlığında saklanıyor; kodlama doğrusal ilerliyor.</li>
           <li><b>Kod çözme:</b> Kanonik kod tablosu ve basit bir bit okuyucu kullanıyoruz; işlem sembol sayısına göre doğrusal.</li>
-          <li><b>PSNR, SSIM ve WPSNR:</b> SSIM'i gri seviyede 11×11 ayrılabilir Gauss penceresiyle kendimiz hesaplıyoruz. PSNR ve ağırlıklı WPSNR ise doğrudan piksel hatalarından türetiliyor.</li>
+          <li><b>PSNR, SSIM ve WPSNR:</b> SSIM'i gri seviyede 11x11 ayrılabilir Gauss penceresiyle kendimiz hesaplıyoruz. PSNR ve ağırlıklı WPSNR ise doğrudan piksel hatalarından türetiliyor.</li>
         </ul>
       </div>
       <div class="card">
@@ -514,9 +514,9 @@
         <ul class="algo-list">
           <li><b>Neden iki geçişli çalışıyoruz?</b> Çünkü çevrimdışı bir araçta acele etmemiz gerekmiyor. Önce her karo ve mod gerçekten kodlanıp ölçülüyor, tahsis kararları bu gerçek tabloya dayanıyor. Tahmini bit sayılarıyla karar vermek daha kolay olurdu ama o zaman sonuçların gerçekten ne olacağını bilmezdik.</li>
           <li><b>Neden tek ve sabit bir Huffman tablosu?</b> Tablo bütün modlar ve karolar için geçerli olduğunda RD tablosundaki bit sayıları kesinleşiyor. Ayrıca tabloyu dosyada yalnızca bir kez taşımak yeterli oluyor.</li>
-          <li><b>Neden karoları bayta hizalıyoruz?</b> Böylece her karonun boyutu tam sayı bayt oluyor ve toplam dosya boyutunu baştan hesaplayabiliyoruz. Karşılığında karo başına birkaç bit harcıyoruz; bu küçük bedeli, “dosya her zaman bütçeye sığar” garantisini kolayca kanıtlayabilmek için bilerek ödüyoruz.</li>
-          <li><b>Neden ağırlıklı bozulma kullanıyoruz?</b> Çünkü göz en çok kenarlara, yazıya ve dokulu bölgelere takılıyor. <code>D<sub>i</sub>(m) = w<sub>i</sub>·A<sub>i</sub>·MSE<sub>i</sub>(m)</code> tanımıyla önemli karolardaki hatayı daha pahalı hâle getiriyoruz; WPSNR de bu tercihin gerçekten işe yarayıp yaramadığını ölçüyor.</li>
-          <li><b>Neden λ üzerinde binary search yapıyoruz?</b> Zarf sayesinde toplam maliyet λ ile düzenli olarak azalıyor; bu da aramayı mümkün kılıyor. 40–55 deneme, sonucu pratikte sabit bir hassasiyetle bulmaya yetiyor.</li>
+          <li><b>Neden karoları bayta hizalıyoruz?</b> Böylece her karonun boyutu tam sayı bayt oluyor ve toplam dosya boyutunu baştan hesaplayabiliyoruz. Karşılığında karo başına birkaç bit harcıyoruz; bu küçük bedeli, "dosya her zaman bütçeye sığar" garantisini kolayca kanıtlayabilmek için bilerek ödüyoruz.</li>
+          <li><b>Neden ağırlıklı bozulma kullanıyoruz?</b> Çünkü göz en çok kenarlara, yazıya ve dokulu bölgelere takılıyor. <code>D<sub>i</sub>(m) = w<sub>i</sub>*A<sub>i</sub>*MSE<sub>i</sub>(m)</code> tanımıyla önemli karolardaki hatayı daha pahalı hale getiriyoruz; WPSNR de bu tercihin gerçekten işe yarayıp yaramadığını ölçüyor.</li>
+          <li><b>Neden lambda üzerinde binary search yapıyoruz?</b> Zarf sayesinde toplam maliyet lambda ile düzenli olarak azalıyor; bu da aramayı mümkün kılıyor. 40-55 deneme, sonucu pratikte sabit bir hassasiyetle bulmaya yetiyor.</li>
           <li><b>Hangi hazır bileşenleri kullandık?</b> Dizi ve matris işlemleri için numpy, görsel okuma/yazma ve referans JPEG için Pillow, mp4 okuma/yazma için imageio-ffmpeg, grafikler için Chart.js kullandık. Chart.js'in yerel bir kopyasını taşıyoruz; hiçbir şey internete bağlanmıyor. Codec'in ve tahsis algoritmalarının mantığı bize ait; cv2 veya PIL JPEG'i çekirdek codec olarak kullanmıyoruz.</li>
         </ul>
       </div>
@@ -526,12 +526,12 @@
       <div class="card">
         <h3>Gerçek dünyadaki karşılıkları</h3>
         <div class="mapping">
-          <div class="map-item"><span>YouTube ve Netflix başlık başına RD eğrileri çıkarır.</span><b>→</b><span>Biz de aynı fikri karo bazında kuruyoruz.</span></div>
-          <div class="map-item"><span>H.264, HEVC ve AV1 mod seçerken RDO kullanır.</span><b>→</b><span>Bizde bunun karşılığı <code>D + λR</code> ile mod seçmek.</span></div>
-          <div class="map-item"><span>Codec'lerde AQ ve ROI önemli bölgelere öncelik verir.</span><b>→</b><span>Bizde karşılığı karo ağırlığı ve mod merdiveni.</span></div>
-          <div class="map-item"><span>ABR, bant genişliğine göre bit hızını ayarlar.</span><b>→</b><span>Bizde tek bir toplam bütçe var: bant genişliği × süre.</span></div>
-          <div class="map-item"><span>JPEG 8×8 DCT, kuantizasyon, zigzag, RLE ve Huffman kullanır.</span><b>→</b><span>Mini-JPEG codec'imiz de aynı temel adımları izliyor.</span></div>
-          <div class="map-item"><span>Yayıncılar çözünürlüğü 1080p'den 360p'ye kadar düşürebilir.</span><b>→</b><span>Bizde her karo Tam, 1/2, 1/4 veya 1/8 çözünürlükte kodlanabiliyor.</span></div>
+          <div class="map-item"><span>YouTube ve Netflix başlık başına RD eğrileri çıkarır.</span><b>-></b><span>Biz de aynı fikri karo bazında kuruyoruz.</span></div>
+          <div class="map-item"><span>H.264, HEVC ve AV1 mod seçerken RDO kullanır.</span><b>-></b><span>Bizde bunun karşılığı <code>D + lambdaR</code> ile mod seçmek.</span></div>
+          <div class="map-item"><span>Codec'lerde AQ ve ROI önemli bölgelere öncelik verir.</span><b>-></b><span>Bizde karşılığı karo ağırlığı ve mod merdiveni.</span></div>
+          <div class="map-item"><span>ABR, bant genişliğine göre bit hızını ayarlar.</span><b>-></b><span>Bizde tek bir toplam bütçe var: bant genişliği x süre.</span></div>
+          <div class="map-item"><span>JPEG 8x8 DCT, kuantizasyon, zigzag, RLE ve Huffman kullanır.</span><b>-></b><span>Mini-JPEG codec'imiz de aynı temel adımları izliyor.</span></div>
+          <div class="map-item"><span>Yayıncılar çözünürlüğü 1080p'den 360p'ye kadar düşürebilir.</span><b>-></b><span>Bizde her karo Tam, 1/2, 1/4 veya 1/8 çözünürlükte kodlanabiliyor.</span></div>
         </div>
       </div>
       <div class="card">
@@ -548,12 +548,12 @@
 
     <section class="card closing-card">
       <h2>Kapanış</h2>
-      <blockquote>Bu projede YouTube'un ve modern codec'lerin örtük yaptığı içerik-duyarlı bit tahsisini karo bazında, dört farklı algoritmayla açık ve ölçülebilir hâle getirdik; üstelik buradaki her sayı gerçek bir bit akışından geliyor.</blockquote>
+      <blockquote>Bu projede YouTube'un ve modern codec'lerin örtük yaptığı içerik-duyarlı bit tahsisini karo bazında, dört farklı algoritmayla açık ve ölçülebilir hale getirdik; üstelik buradaki her sayı gerçek bir bit akışından geliyor.</blockquote>
     </section>
   </main>
 
   <footer class="footer">
-    <span>BMT317 Algoritmalar Dönem Projesi · Gazi Üniversitesi Bilgisayar Mühendisliği</span>
+    <span>BMT317 Algoritmalar Dönem Projesi - Gazi Üniversitesi Bilgisayar Mühendisliği</span>
     <span>Bu demo tamamen çevrimdışı çalışıyor; bütün sayılar yerel kod çalıştırmalarından üretiliyor.</span>
   </footer>
 </div>

@@ -1,15 +1,23 @@
-"""Dashboard sunucusu — yalnızca Python standart kütüphanesi (http.server).
+"""Dashboard için küçük bir web sunucusu.
 
-Çalıştırma:
-    python3 server.py            # http://127.0.0.1:8000
+Bu dosya Python'un standart http.server modülünü kullanır. Ek bir web
+çerçevesi kurmamıza gerek kalmaz. Sunucunun iki görevi vardır. Birincisi
+web klasöründeki arayüz dosyalarını tarayıcıya göndermek. İkincisi arayüzün
+ihtiyaç duyduğu hesaplama sonuçlarını JSON olarak sunmak.
+
+Çalıştırmak için:
+    python3 server.py
     python3 server.py --port 8080
 
-API:
-    GET /api/meta
-    GET /api/image?id=<sample>&budget_kb=<sayi>
-    GET /api/video?budget_kb=<sayi>
-    GET /api/experiments
-Statik: /web dosyaları kök '/', /assets, /cache, /results
+Arayüzün kullandığı adresler:
+    /api/meta       örnek görseller, hazır ayarlar ve yöntem bilgileri
+    /api/image      bir görsel ve bütçe için dört yöntemin sonucu
+    /api/video      seçilen bütçe için video sonuçları
+    /api/experiments  benchmark.py tarafından üretilen deney dosyası
+
+Sunucu ayrıca assets, cache ve results klasörlerindeki dosyaları doğrudan
+tarayıcıya sunar. Hesaplama sonuçları bellekte kısa süreliğine tutulur.
+Böylece aynı görsel ve bütçe tekrar istendiğinde işlem baştan yapılmaz.
 """
 import argparse
 import json
@@ -86,18 +94,18 @@ def build_meta():
             "note": "Intra + skip; hareket telafisi/inter prediction yoktur.",
         },
         "methods_meta": {
-            "uniform": {"title": "Uniform + Binary Search", "tier": "Kademe 1 · İlkel",
+            "uniform": {"title": "Uniform + Binary Search", "tier": "Kademe 1, İlkel",
                         "approach": "Arama (Binary Search)", "color": "#f59e0b",
                         "complexity": "O(T log L)"},
-            "greedy": {"title": "Greedy Artımlı Tahsis", "tier": "Kademe 2 · Orta",
+            "greedy": {"title": "Greedy Artımlı Tahsis", "tier": "Kademe 2, Orta",
                        "approach": "Açgözlü (Greedy)", "color": "#38bdf8",
-                       "complexity": "O(T·L log T)"},
-            "lagrangian": {"title": "Lagrangian RDO", "tier": "Kademe 3 · Modern",
-                           "approach": "Dışbükey zarf + λ (RDO)", "color": "#a78bfa",
-                           "complexity": "~O(T·L·K)"},
-            "dp": {"title": "DP Referans", "tier": "Referans · Optimal",
+                       "complexity": "O(T * L log T)"},
+            "lagrangian": {"title": "Lagrangian RDO", "tier": "Kademe 3, Modern",
+                           "approach": "Dışbükey zarf + lambda (RDO)", "color": "#a78bfa",
+                           "complexity": "~O(T * L * K)"},
+            "dp": {"title": "DP Referans", "tier": "Referans, Optimal",
                    "approach": "Dinamik Programlama (Knapsack)", "color": "#34d399",
-                   "complexity": "O(T·B·L)"},
+                   "complexity": "O(T * B * L)"},
         },
     }
     return _META_CACHE
@@ -112,7 +120,7 @@ def get_image_result(sample_id, budget_kb):
     res = pimg.solve_image(sample_id, key[1], include_curves=True)
     res["computed_in_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
     with _LOCK:
-        # bellek sınırı: en fazla 60 yanıt tut
+        # Bellekte çok fazla sonuç birikmesin diye önbelleği 60 kayıtla sınırlıyoruz.
         if len(_IMAGE_MEM_CACHE) > 60:
             _IMAGE_MEM_CACHE.clear()
         _IMAGE_MEM_CACHE[key] = res
@@ -172,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     a, b = rng[6:].split(",")[0].split("-")
                     if a == "":
-                        # sondan N bayt
+                        # İstenen aralık dosyanın sonundan başlıyorsa kalan baytlar gönderilir.
                         n = int(b)
                         start = max(0, size - n)
                         end = size - 1
@@ -230,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
                 ctx = pimg.get_context(sid)
                 min_kb, max_kb = pimg._wbounds(ctx)
                 if budget_kb < 1 or budget_kb > max_kb * 2:
-                    self._send_error_json("Bütçe aralık dışında (%s–%s KB önerilir)" % (min_kb, max_kb), 400)
+                    self._send_error_json("Bütçe aralık dışında (%s-%s KB önerilir)" % (min_kb, max_kb), 400)
                     return
                 self._send_json(get_image_result(sid, budget_kb))
                 return
@@ -256,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/health":
                 self._send_json({"ok": True, "time": time.time()})
                 return
-            # Statik dosyalar
+            # API dışındaki istekler statik dosya olarak sunulur.
             if path == "/" or path == "":
                 self._serve_file(os.path.join(config.WEB_DIR, "index.html"))
                 return
@@ -296,7 +304,7 @@ def main():
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
     print("=" * 62)
-    print("  BMT317 — İçerik Duyarlı Adaptif Sıkıştırma & Bit Bütçesi Motoru")
+    print("  BMT317 - İçerik Duyarlı Adaptif Sıkıştırma ve Bit Bütçesi Motoru")
     print("  Dashboard : http://%s:%d" % (args.host, args.port))
     print("  Durdurmak : Ctrl+C")
     print("=" * 62)

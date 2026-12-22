@@ -1,10 +1,23 @@
-"""Metrikler: PSNR, SSIM (gri, 11x11 Gauss) ve ağırlıklı PSNR (WPSNR).
+"""Kalite ölçümleri: PSNR, SSIM ve ağırlıklı PSNR (WPSNR).
 
-Tüm metrikler kendi kodumuzla, numpy dizi işlemleriyle hesaplanır.
-- PSNR: RGB üzerinden standart tanım.
-- SSIM: gri seviye, 11x11 Gauss penceresi (sigma=1.5) — Wang et al. 2004.
-- WPSNR: karo önem ağırlıklarıyla ağırlıklandırılmış MSE'den PSNR.
-  "Önemli bölgelerde kalite" iddiasını ölçmek için ek metrik.
+Bir sıkıştırma sisteminde "dosya küçüldü" demek tek başına yeterli değildir.
+Dosyanın karşılığında görüntüden ne kadar ödün verdiğimizi de ölçmemiz gerekir.
+Bu dosyadaki üç metrik bu soruya farklı açılardan cevap verir.
+
+PSNR, piksel değerleri arasındaki ortalama farkın logaritmik karşılığıdır.
+Değer desibel cinsinden yazılır ve yükseldikçe görüntü orijinale yaklaşır.
+Hesabı çok basittir ama insan gözünün yapıyı nasıl algıladığını pek dikkate almaz.
+
+SSIM, insan gözünün görüntüyü değerlendirirken parlaklık, kontrast ve yapıya
+baktığını kabul eder. Küçük pencerelerde bu üç özelliği karşılaştırır ve
+sonuçları 0 ile 1 arasında bir ortalamaya çevirir. 1'e yakın değerler
+iki görüntünün yapısal olarak birbirine benzediğini gösterir.
+
+WPSNR, bu projenin içerik duyarlı yaklaşımını ölçmek için eklediğimiz metriktir.
+Normal PSNR bütün piksellere eşit davranır. Oysa bizim sistemimizde bir karonun
+önem puanı yüksekse oradaki hata daha ağır sayılır. WPSNR de hata karelerini
+bu önem puanlarıyla çarparak ağırlıklı bir PSNR hesaplar. Böylece "önemli
+bölgelerde kalite korunuyor mu" sorusuna sayısal bir cevap alırız.
 """
 import numpy as np
 
@@ -12,14 +25,24 @@ MAX_VAL = 255.0
 
 
 def _safe_psnr(mse):
-    # mse=0 ise sonsuz PSNR olur; JSON için 100 dB ile sınırlıyoruz.
+    """Ortalama karesel hatadan PSNR üretir.
+
+    Hata sıfır olduğunda logaritma tanımsız hale gelir ve sonuç sonsuz olur.
+    Bu değer JSON içinde gösterilemeyeceği için 100 dB gibi güvenli bir
+    üst sınır kullanıyoruz. Pratikte 100 dB zaten kayıpsız kabul edilir.
+    """
     if mse <= 1e-12:
         return 100.0
     return float(10.0 * np.log10((MAX_VAL ** 2) / mse))
 
 
 def psnr(orig, recon):
-    """RGB görüntüler arasında PSNR (dB)."""
+    """Orijinal ve çözülmüş RGB görüntüler arasındaki PSNR değerini hesaplar.
+
+    Önce bütün renk kanallarındaki piksel farklarının karesi alınır.
+    Bunların ortalaması ortalama karesel hatayı verir. Yüksek hata küçük
+    bir PSNR değerine, düşük hata ise büyük bir PSNR değerine karşılık gelir.
+    """
     a = np.asarray(orig, dtype=np.float64)
     b = np.asarray(recon, dtype=np.float64)
     mse = float(np.mean((a - b) ** 2))
@@ -27,13 +50,25 @@ def psnr(orig, recon):
 
 
 def _gauss_kernel(size=11, sigma=1.5):
+    """SSIM hesabında kullanılan Gauss penceresini üretir.
+
+    Pencere merkezde en yüksek ağırlığa sahiptir ve kenarlara doğru yumuşakça
+    azalır. Böylece bir pikselin çevresindeki komşuları, uzaktaki piksellere
+    göre daha fazla etkiler. Toplam ağırlık 1 olacak şekilde normalize edilir.
+    """
     ax = np.arange(size, dtype=np.float64) - (size - 1) / 2.0
     k = np.exp(-(ax ** 2) / (2.0 * sigma ** 2))
     return k / k.sum()
 
 
 def _sep_gauss(img, k):
-    """Ayrılabilir Gauss filtresi; kenarlar 'edge' ile uzatılır (kendi kodumuz)."""
+    """Gauss filtresini iki ayrı tek boyutlu geçişle uygular.
+
+    Bir Gauss penceresini doğrudan iki boyutta uygulamak pahalıdır. Filtre
+    ayrılabilir olduğu için önce satırlar boyunca, sonra sütunlar boyunca
+    gezmek aynı sonucu çok daha az işlemle verir. Görüntü kenarlarında
+    pencere dışarı taşmasın diye kenardaki pikseller kopyalanır.
+    """
     r = len(k) // 2
     p = np.pad(img, ((r, r), (0, 0)), mode="edge")
     tmp = np.zeros_like(img, dtype=np.float64)
@@ -47,10 +82,16 @@ def _sep_gauss(img, k):
 
 
 def ssim(orig, recon):
-    """Gri seviyede ortalama SSIM (11x11 Gauss, sigma=1.5)."""
+    """Gri seviyede ortalama SSIM değerini hesaplar.
+
+    Önce RGB görüntüler insan gözünün parlaklığa duyarlılığını yansıtan
+    Rec.601 ağırlıklarıyla gri seviyeye çevrilir. Sonra her pikselin
+    çevresindeki yerel ortalama, varyans ve kovaryans Gauss penceresiyle
+    hesaplanır. Bu değerlerden SSIM haritası çıkarılır ve bütün piksellerin
+    ortalaması alınır. Formüldeki küçük sabitler sıfıra bölünmeyi önler.
+    """
     a = np.asarray(orig, dtype=np.float64)
     b = np.asarray(recon, dtype=np.float64)
-    # Rec.601 luma; gri seviye SSIM standart yaklaşımı
     ya = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
     yb = 0.299 * b[..., 0] + 0.587 * b[..., 1] + 0.114 * b[..., 2]
     k = _gauss_kernel(11, 1.5)
@@ -67,10 +108,14 @@ def ssim(orig, recon):
 
 
 def wpsnr_from_tile_sse(tile_sse, weights, tile_size):
-    """Karo SSE'leri ve önem ağırlıklarından WPSNR.
+    """Karo hatalarından ağırlıklı PSNR hesaplar.
 
-    D_i = w_i * SSE_i (ağırlıklı bozulma). Ağırlıklı MSE:
-        sum(w_i * SSE_i) / sum(w_i * A_i),  A_i = 3 * tile_size^2
+    Her karonun hata kareleri toplamı ile önem ağırlığı çarpılır. Böylece
+    önemli bir karonun hatası sonucu daha çok etkiler. Ağırlıklı ortalama
+    hata bulunurken toplam ağırlık göz önünde bulundurulur. Bu hesap, dosya
+    kodlanmadan önce RD tablosundan hızlı bir kalite tahmini yapmak için de
+    kullanılır. Gerçek kodlama sonrasında aynı değer decode edilmiş
+    görüntüden tekrar ölçülür.
     """
     sse = np.asarray(tile_sse, dtype=np.float64)
     w = np.asarray(weights, dtype=np.float64)
@@ -83,7 +128,13 @@ def wpsnr_from_tile_sse(tile_sse, weights, tile_size):
 
 
 def wpsnr(orig_padded, recon_padded, weights_grid, tile_size):
-    """Kodlanmış (padded) görüntülerden gerçek WPSNR hesabı."""
+    """Kodlanmış görüntüler üzerinden gerçek WPSNR değerini ölçer.
+
+    Görüntü kenarları karo ızgarasına tamamlandığı için burada da aynı
+    tamamlanmış kopyalar kullanılır. Her karonun piksel farkları toplanır
+    ve ağırlıklı PSNR hesabına gönderilir. Bu fonksiyon dashboardda kart
+    üzerinde gösterilen WPSNR değerini üretir.
+    """
     h, w, _ = orig_padded.shape
     rows, cols = weights_grid.shape
     sse = np.zeros((rows, cols), dtype=np.float64)
