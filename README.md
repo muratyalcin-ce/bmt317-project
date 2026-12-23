@@ -69,7 +69,7 @@ proje/
   web/app.js
   web/vendor/
   assets/samples/
-  assets/clip.mp4
+  assets/kedi_video.mp4
   cache/
   results/experiments.json
 ```
@@ -103,7 +103,9 @@ Codec 8x8 bloklar üzerinde çalışır. Önce DCT dönüşümü uygulanır. Kat
 
 ### Video modu
 
-Video 4 saniyelik, 10 fps hızında ve 512x288 boyutunda bir kliptir. Klip 40 kareden oluşur ve her kare 40 karoya bölünür. Önceki kareye çok benzeyen kareler kodlanmaz. Bu kareler için yalnızca bir baytlık atlama işareti yazılır. Toplam 16 kare atlanır. Kareler arasındaki bütçe paylaşımı kare karmaşıklığına ve harekete göre yapılır. Değerler hareketli ortalamayla yumuşatılır. Video modunda hareket telafisi yoktur. Yalnızca kare içi kodlama ve kare atlama kullanılır.
+Video 4 saniyelik, 10 fps hızında ve 512x288 boyutunda bir kliptir. Klip 40 kareden oluşur ve her kare 40 karoya bölünür. Önceki kareye çok benzeyen kareler kodlanmaz. Bu kareler için yalnızca bir baytlık atlama işareti yazılır. Yeni kedi klibinde kareler arasındaki fark eşiğin üzerinde kaldığı için 40 karenin tamamı normal kare olarak kodlanır. Kareler arasındaki bütçe paylaşımı kare karmaşıklığına ve harekete göre yapılır. Değerler hareketli ortalamayla yumuşatılır. Video modunda hareket telafisi yoktur. Yalnızca kare içi kodlama ve kare atlama kullanılır.
+
+Video kaynağı: Wikimedia Commons, `Gatita negra Julio del 2012.ogv`, CC0 lisansı.
 
 ### Kalite metrikleri
 

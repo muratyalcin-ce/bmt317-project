@@ -120,26 +120,42 @@ def test_rd_plane_and_curves():
     print("[PASS] RD eğrileri (%d bütçe) + RD düzlemi noktaları/zarf" % len(cur["budgets_kb"]))
 
 
+def test_sample_assets():
+    sample_ids = {s["id"] for s in config.SAMPLES}
+    assert "kedi" in sample_ids
+    for s in config.SAMPLES:
+        assert os.path.exists(os.path.join(config.SAMPLE_DIR, s["file"])), s["file"]
+    video_path = os.path.join(config.ASSET_DIR, config.VIDEO["file"])
+    assert os.path.exists(video_path), video_path
+    print("[PASS] örnek varlıklar: %d görsel ve 1 video mevcut" % len(config.SAMPLES))
+
+
 def test_video_cached_results():
     ctx = pvid.build_video_context(verbose=False)
-    assert ctx["n_frames"] == 40
-    assert sum(ctx["skip"]) == 16
-    assert len(ctx["normal_frames"]) == 24
+    n_frames = ctx["n_frames"]
+    n_tiles = ctx["n_tiles"]
+    n_skip = sum(ctx["skip"])
+    n_normal = len(ctx["normal_frames"])
+    assert n_frames == config.VIDEO["frames"]
+    assert n_tiles == ctx["rows"] * ctx["cols"]
+    assert n_skip + n_normal == n_frames
     for b in config.VIDEO["budgets_kb"]:
         path = pvid.video_result_path(b)
         assert os.path.exists(path), "önce pipeline_video.py çalıştırılmalı: %s" % path
         with open(path, "r", encoding="utf-8") as f:
             r = json.load(f)
         budget = int(round(b * 1024))
+        assert r["video"]["original_mp4"] == "/assets/%s" % config.VIDEO["file"]
+        assert os.path.exists(os.path.join(ROOT, r["video"]["original_mp4"].lstrip("/")))
         for m in ("uniform", "lagrangian"):
             e = r["methods"][m]
             assert e["file_bytes"] <= budget, (b, m, e["file_bytes"], budget)
             assert e["budget_pct"] <= 100.0
             # dosya boyutu = global başlık + kare baytları toplamı
             assert e["file_bytes"] == r["budget"]["global_header_bytes"] + sum(fr["bytes"] for fr in e["frames"])
-            assert len(e["frames"]) == 40
-            assert sum(1 for fr in e["frames"] if fr["skip"]) == 16
-            assert all(len(fr["modes"]) == 40 for fr in e["frames"] if not fr["skip"])
+            assert len(e["frames"]) == n_frames
+            assert sum(1 for fr in e["frames"] if fr["skip"]) == n_skip
+            assert all(len(fr["modes"]) == n_tiles for fr in e["frames"] if not fr["skip"])
             assert e["psnr_mean"] > 18 and 0 < e["ssim_mean"] <= 1.0
             assert os.path.exists(os.path.join(ROOT, e["mp4_url"].lstrip("/")))
             assert e["stream_url"].endswith(".yhnv")
@@ -154,10 +170,12 @@ def test_video_cached_results():
         # 32 KB'de modern'un uniform'dan belirgin üstün olması beklenir
         if b == 32:
             assert r["methods"]["lagrangian"]["psnr_mean"] > r["methods"]["uniform"]["psnr_mean"] + 0.5
-    print("[PASS] video: 3 bütçede 2 yöntem, .yhnv <= bütçe, skip=16, mp4/kare önbelleği mevcut")
+    print("[PASS] video: %d bütçede 2 yöntem, .yhnv <= bütçe, skip=%d, mp4/kare önbelleği mevcut" % (
+        len(config.VIDEO["budgets_kb"]), n_skip))
 
 
 if __name__ == "__main__":
+    test_sample_assets()
     test_image_pipeline_budget_guarantee()
     test_image_content_awareness()
     test_dp_optimality_on_real_context()

@@ -90,7 +90,8 @@ def build_meta():
             "width": config.VIDEO["width"], "height": config.VIDEO["height"],
             "fps": config.VIDEO["fps"], "frames": config.VIDEO["frames"],
             "duration_s": config.VIDEO["duration_s"],
-            "original_mp4": "/assets/clip.mp4",
+            "original_mp4": "/assets/kedi_video.mp4",
+            "source": config.VIDEO.get("source", ""),
             "note": "Intra + skip; hareket telafisi/inter prediction yoktur.",
         },
         "methods_meta": {

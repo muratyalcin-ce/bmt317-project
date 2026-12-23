@@ -549,7 +549,7 @@ JSON dosyasında saklanır.
             "n_frames": N, "duration_s": N / float(ctx["fps"]),
             "rows": ctx["rows"], "cols": ctx["cols"], "n_tiles": ctx["n_tiles"],
             "tile_size": ctx["tile_size"], "budgets_kb": config.VIDEO["budgets_kb"],
-            "original_mp4": "/assets/clip.mp4", "note": "Intra + skip; hareket telafisi/inter prediction yoktur.",
+            "original_mp4": "/assets/kedi_video.mp4", "source": config.VIDEO.get("source", ""), "note": "Intra + skip; hareket telafisi/inter prediction yoktur.",
         },
         "budget": {
             "kb": float(budget_kb), "bytes": budget_bytes,

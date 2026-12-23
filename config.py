@@ -63,13 +63,21 @@ SAMPLES = [
         "file": "doku.jpg",
         "source": "Picsum Photos #1080 (Unsplash lisansı)",
     },
+    {
+        "id": "kedi",
+        "title": "Parmaklık Arkasındaki Kedi",
+        "desc": "Demir parmaklıkların arasından bakan tekir kedi. Dikey kompozisyonu, keskin parmaklık kenarları ve yumuşak yeşil arka planıyla içerik duyarlı tahsis için iyi bir örnek.",
+        "file": "kedi.jpg",
+        "source": "Kullanıcı tarafından eklendi",
+    },
 ]
 
 VIDEO = {
-    "id": "gece_pan",
-    "title": "Gece Şehri - yatay kaydırma ve sabit bekleme",
-    "desc": "4 saniyelik kısa bir klip: ilk 7 ve son 10 kare sabit duruyor, aradaki karelerde görüntü yavaşça yatay kayıyor.",
-    "file": "clip.mp4",
+    "id": "kedi_video",
+    "title": "Kedi Videosu",
+    "desc": "Wikimedia Commons'taki CC0 lisanslı kedi videosundan seçilmiş 4 saniyelik bölüm. Kedi başını, patisini ve kuyruğunu hareket ettirirken sabit kamera ve yumuşak arka plan sayesinde zamansal bütçe paylaşımını göstermek için uygun bir örnek.",
+    "source": "Wikimedia Commons - Gatita negra Julio del 2012.ogv (CC0)",
+    "file": "kedi_video.mp4",
     "width": 512, "height": 288, "fps": 10, "frames": 40,
     "duration_s": 4.0,
     "budgets_kb": [32, 64, 128],   # Video deneyindeki 4 saniyelik klip için bu bütçeler yaklaşık 64, 128 ve 256 kbps hıza karşılık gelir.
