@@ -743,7 +743,7 @@
       140,
       180
     ],
-    "note": "Pillow JPEG kalitesi 1..95 araliginda binary search ile butceye sigdirilir (optimize=True). Bizim sonuclar gercek .bmb kodlama + decode ile olculur.",
+    "note": "Pillow JPEG kalitesi 1..95 araliginda binary search ile butceye sigdirilir (optimize=True). Bizim sonuclar gercek .yhnp kodlama + decode ile olculur.",
     "jpeg_quality": [
       12,
       34,

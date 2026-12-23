@@ -2,7 +2,7 @@
 
 Dashboard bir görsel ve bütçe istediğinde bu dosya devreye girer. Önce görselin
 RD bağlamı önbellekten yüklenir. Sonra seçilen yöntemlerle bütçe karolara
-dağıtılır. Her yöntem için gerçek bir .bmb dosyası üretilir. Bu dosya kendi
+dağıtılır. Her yöntem için gerçek bir .yhnp dosyası üretilir. Bu dosya kendi
 decoder'ımızla tekrar açılır ve PSNR, SSIM ile WPSNR değerleri bu çözülmüş
 görüntüden ölçülür. Dosya boyutu da gerçek bayt sayısıdır. Böylece ekranda
 görünen bütün sayılar koddan ve gerçek işlemlerden gelir.
@@ -25,7 +25,7 @@ from analysis import (
 from allocators import (
     uniform_bs, greedy, lagrangian, dp_reference, build_hulls, adaptive_dp_unit,
 )
-from codec import parse_bmb
+from codec import parse_yhnp
 from metrics import psnr, ssim, wpsnr, wpsnr_from_tile_sse
 
 _CACHE = {}
@@ -201,7 +201,7 @@ def solve_image(sample_id, budget_kb, methods=("uniform", "greedy", "lagrangian"
     """Bir görsel ve bütçe için dört yöntemin sonucunu üretir.
 
 Her yöntem için şu adımlar izlenir. Önce tahsis yöntemi karoların modlarını
-seçer. Seçilen modlarla gerçek .bmb dosyası kodlanır. Dosya hemen çözülür ve
+seçer. Seçilen modlarla gerçek .yhnp dosyası kodlanır. Dosya hemen çözülür ve
 kalite metrikleri ölçülür. Sonuçlar dashboardun kullanacağı biçimde bir
 sözlükte toplanır. Ayrıca RD düzlemindeki noktalar ve bütçe eğrileri gibi
 görselleştirme verileri de bu yanıta eklenir.
@@ -244,7 +244,7 @@ görselleştirme verileri de bu yanıta eklenir.
         # Dosyayı sanki diskten okunuyormuş gibi baştan çözüyoruz. Metrikler
         # bu gerçek çözme çıktısı üzerinden hesaplanır.
         t0 = time.perf_counter()
-        decoded, info = parse_bmb(data, return_payloads=True)
+        decoded, info = parse_yhnp(data, return_payloads=True)
         decode_ms = (time.perf_counter() - t0) * 1000.0
         t0 = time.perf_counter()
         actual_psnr = psnr(rgb, decoded)

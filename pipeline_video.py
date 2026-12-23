@@ -18,9 +18,9 @@ ayrılır. Artan bütçe önem puanına göre paylaştırılır ve sonra kare i�
 Lagrangian RDO ile karolara dağıtılır. Uniform yöntem ise karşılaştırma için
 karelere eşit bütçe verir ve her kareye tek mod uygular.
 
-Gerçek sıkıştırılmış çıktı .bmv uzantılı kendi bit akışımızdır. İzleme
+Gerçek sıkıştırılmış çıktı .yhnv uzantılı kendi bit akışımızdır. İzleme
 kolaylığı için ayrıca mp4 kopyası üretilir. Ancak raporda ve ölçümlerde
-kullanılan dosya boyutu her zaman .bmv akışının bayt sayısıdır.
+kullanılan dosya boyutu her zaman .yhnv akışının bayt sayısıdır.
 """
 import json
 import math
@@ -51,7 +51,7 @@ _FRAMES_MEM = None
 # Video akışının başında yer alan sabit başlık. Dosya imzası, sürüm, görüntü
 # boyutu, kare hızı, kare sayısı ve karo ızgarası gibi bilgileri taşır.
 V_HDR = struct.Struct("<4sBHHBBBBBB")
-VMAGIC = b"BMV1"
+VMAGIC = b"YHNV"
 
 
 def _ffmpeg_exe():
@@ -365,7 +365,7 @@ def _skip_bitset(skip):
 
 
 def encode_video_stream(ctx, selection_by_frame, mode_specs, lengths, codes, original_frames, verbose=False):
-    """Kendi .bmv bit akışımızı üretir.
+    """Kendi .yhnv bit akışımızı üretir.
 
 Akışın başında global başlık bulunur. Ardından her kare için bir işaret gelir.
 Atlanan karelerde yalnızca bu işaret yazılır. Normal karelerde kare başlığı,
@@ -423,7 +423,7 @@ Dönen ikinci değer her karenin toplam kaç bayt tuttuğunu gösterir.
 
 
 def decode_video_stream(stream, verbose=False):
-    """Kendi ürettiğimiz .bmv akışını baştan sona çözer.
+    """Kendi ürettiğimiz .yhnv akışını baştan sona çözer.
 
 Decoder global başlığı okur ve Huffman tablosunu kurar. Her karedeki işarete
 bakar. Kare atlanmışsa önceki çözülmüş kareyi kopyalar. Normal karede ise
@@ -432,7 +432,7 @@ Fonksiyon çözülmüş kareleri ve başlık bilgilerini geri döndürür.
 """
     magic, ver, width, height, fps, N, ts, rows, cols, M = V_HDR.unpack_from(stream, 0)
     if magic != VMAGIC or ver != 1:
-        raise ValueError("Geçersiz .bmv başlığı")
+        raise ValueError("Geçersiz .yhnv başlığı")
     pos = V_HDR.size
     mode_specs = []
     for _ in range(M):
@@ -611,13 +611,13 @@ JSON dosyasında saklanır.
                 "modes": None if sel_i is None else [int(x) for x in sel_i],
                 "image_url": "%s/%s_%s/f_%02d.jpg" % (frame_url_prefix, method_key, budget_key(budget_kb), i),
             })
-        # mp4 ve JPEG kareler yalnızca sonucu izlemek için üretilir. Ölçülen boyut .bmv dosyasıdır.
+        # mp4 ve JPEG kareler yalnızca sonucu izlemek için üretilir. Ölçülen boyut .yhnv dosyasıdır.
         key = budget_key(budget_kb)
         mp4_path = os.path.join(config.VIDEO_CACHE_DIR, "%s_%s.mp4" % (method_key, key))
         write_mp4(decoded, mp4_path, fps=ctx["fps"])
         _write_frame_jpegs(decoded, os.path.join(config.VIDEO_CACHE_DIR, "frames", "%s_%s" % (method_key, key)))
-        # Sıkıştırılmış asıl çıktı olan .bmv bit akışını da diskte saklıyoruz.
-        with open(os.path.join(config.VIDEO_CACHE_DIR, "%s_%s.bmv" % (method_key, key)), "wb") as f:
+        # Sıkıştırılmış asıl çıktı olan .yhnv bit akışını da diskte saklıyoruz.
+        with open(os.path.join(config.VIDEO_CACHE_DIR, "%s_%s.yhnv" % (method_key, key)), "wb") as f:
             f.write(stream)
         entry = {
             "label": "Uniform baseline" if method_key == "uniform" else "Modern: Lagrangian RDO",
@@ -631,7 +631,7 @@ JSON dosyasında saklanır.
             "encode_ms": round(encode_ms, 1),
             "decode_ms": round(decode_ms, 1),
             "mp4_url": "/cache/video/%s_%s.mp4" % (method_key, key),
-            "stream_url": "/cache/video/%s_%s.bmv" % (method_key, key),
+            "stream_url": "/cache/video/%s_%s.yhnv" % (method_key, key),
             "frames": frame_infos,
         }
         out["methods"][method_key] = entry

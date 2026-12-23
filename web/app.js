@@ -287,7 +287,7 @@ async function solveImage() {
   if (state.loading) return;
   state.loading = true;
   setLoading(true);
-  $("#solve-status").textContent = "Görüntüyü inceliyoruz: her karo ve mod gerçekten kodlanıyor, ardından dört tahsis yöntemi çalıştırılıp .bmb dosyaları yeniden çözülüyor...";
+  $("#solve-status").textContent = "Görüntüyü inceliyoruz: her karo ve mod gerçekten kodlanıyor, ardından dört tahsis yöntemi çalıştırılıp .yhnp dosyaları yeniden çözülüyor...";
   try {
     const url = `/api/image?id=${encodeURIComponent(state.sampleId)}&budget_kb=${encodeURIComponent(state.budgetKb)}`;
     const res = await fetchJSON(url);
@@ -304,7 +304,7 @@ async function solveImage() {
     setupAnim();
     renderCharts();
     renderRDPlane();
-    $("#solve-status").textContent = `Hazır. ${res.image.n_tiles} karo ve ${res.image.n_modes} aday mod tarandı; dört yöntemin .bmb dosyaları üretilip çözüldü.`;
+    $("#solve-status").textContent = `Hazır. ${res.image.n_tiles} karo ve ${res.image.n_modes} aday mod tarandı; dört yöntemin .yhnp dosyaları üretilip çözüldü.`;
   } catch (err) {
     console.error(err);
     $("#solve-status").textContent = "Hata: " + err.message;
@@ -492,7 +492,7 @@ function renderMethodCards() {
       </div>
       <div class="mc-canvas-wrap"><canvas id="mc-canvas-${m}" width="1024" height="768"></canvas></div>
       <div class="mc-metrics">
-        <div class="metric" title="Dosyanın gerçek .bmb boyutu"><div class="k">Dosya</div><div class="v">${fmtBytes(e.file_bytes)}</div></div>
+        <div class="metric" title="Dosyanın gerçek .yhnp boyutu"><div class="k">Dosya</div><div class="v">${fmtBytes(e.file_bytes)}</div></div>
         <div class="metric" title="Dosya boyutunun bütçeye oranı"><div class="k">Bütçe kullanımı</div><div class="v ${e.budget_pct <= 100 ? "good" : "bad"}">%${fmtNum(e.budget_pct, 1)}</div></div>
         <div class="metric"><div class="k">PSNR</div><div class="v">${fmtNum(e.psnr, 2)} dB</div></div>
         <div class="metric" title="Önem ağırlıklı PSNR (WPSNR)"><div class="k">WPSNR</div><div class="v">${fmtNum(e.wpsnr, 2)} dB</div></div>
@@ -502,7 +502,7 @@ function renderMethodCards() {
       <div class="mc-budgetbar"><span style="width:${pct}%;background:${color}"></span></div>
       <div class="mc-extra">${extra}</div>
       <div class="mc-foot">
-        <span>Tamam: ${fmtInt(e.file_bytes)} B <= ${fmtInt(e.budget_bytes)} B - dosya .bmb olarak kodlanıp çözüldü</span>
+        <span>Tamam: ${fmtInt(e.file_bytes)} B <= ${fmtInt(e.budget_bytes)} B - dosya .yhnp olarak kodlanıp çözüldü</span>
         <a href="${e.image_url}" download>PNG olarak indir </a>
       </div>`;
     box.appendChild(card);
@@ -862,7 +862,7 @@ function renderWaterfallChart() {
     coeffBytes += blocks * 64 * 2; // int16 kuantize katsayılar (temsili ara gösterim)
   });
   const raw = res.image.width * res.image.height * 3;
-  const labels = ["Ham RGB", "Kuantize katsayı (int16)", "8-bit sabit kod", "Huffman payload", ".bmb dosyası"];
+  const labels = ["Ham RGB", "Kuantize katsayı (int16)", "8-bit sabit kod", "Huffman payload", ".yhnp dosyası"];
   const values = [raw, coeffBytes, st.fixed_bytes, st.payload_bytes, e.file_bytes];
   const colors = ["#64748b", "#0369a1", "#b45309", "#6d28d9", "#047857"];
   state.charts.waterfall = new Chart($("#chart-waterfall"), {
@@ -1107,7 +1107,7 @@ async function loadVideoBudget(b) {
     $("#video-seek").max = frames - 1;
     $("#video-seek").value = 0;
     const kbps = Math.round(data.budget.bytes * 8 / 1000 / data.video.duration_s);
-    status.textContent = `Hazır. ${fmtBytes(data.budget.bytes)} bütçeyle (yaklaşık ${kbps} kbps x ${data.video.duration_s} sn) ${data.skip.count} kare atlandı ve .bmv akışları çözüldü.`;
+    status.textContent = `Hazır. ${fmtBytes(data.budget.bytes)} bütçeyle (yaklaşık ${kbps} kbps x ${data.video.duration_s} sn) ${data.skip.count} kare atlandı ve .yhnv akışları çözüldü.`;
     renderVideo();
   } catch (err) {
     console.error(err);
@@ -1159,8 +1159,8 @@ function renderVideo() {
   $("#video-summary").innerHTML = sumHtml;
   const keyName = String(state.video.budgetKb).replace(".", "p");
   $("#video-downloads").innerHTML = `
-    <a href="${mu.stream_url}" download>Uniform .bmv  (${fmtBytes(mu.file_bytes)})</a>
-    <a href="${mm.stream_url}" download>Modern .bmv  (${fmtBytes(mm.file_bytes)})</a>
+    <a href="${mu.stream_url}" download>Uniform .yhnv  (${fmtBytes(mu.file_bytes)})</a>
+    <a href="${mm.stream_url}" download>Modern .yhnv  (${fmtBytes(mm.file_bytes)})</a>
     <a href="${mu.mp4_url}" target="_blank">Uniform mp4 (izleme)</a>
     <a href="${mm.mp4_url}" target="_blank">Modern mp4 (izleme)</a>`;
   // Mod renk açıklaması
@@ -1648,7 +1648,7 @@ function renderExternal(ext) {
   });
   html += `</tbody>`;
   $("#external-table").innerHTML = html;
-  $("#external-note").textContent = "Pillow JPEG'in kalitesini 1 ile 95 arasında binary search ile değiştirerek dosyayı verilen bütçeye sığdırdık ve sonucu gerçek .bmb dosyalarımızla karşılaştırdık. Düşük bütçelerde 4:2:0 kroma alt örnekleme ve optimize edilmiş standart tablolar sayesinde JPEG bizden daha iyi olabiliyor; bu dürüst bir referans. Bizim avantajımız içerik-duyarlı karo tahsisi ve her adımı açıklanabilir bir mekanizma olması. Bütçe yükseldikçe Modern yöntem JPEG'e yaklaşıyor ve bazı noktalarda öne geçiyor.";
+  $("#external-note").textContent = "Pillow JPEG'in kalitesini 1 ile 95 arasında binary search ile değiştirerek dosyayı verilen bütçeye sığdırdık ve sonucu gerçek .yhnp dosyalarımızla karşılaştırdık. Düşük bütçelerde 4:2:0 kroma alt örnekleme ve optimize edilmiş standart tablolar sayesinde JPEG bizden daha iyi olabiliyor; bu dürüst bir referans. Bizim avantajımız içerik-duyarlı karo tahsisi ve her adımı açıklanabilir bir mekanizma olması. Bütçe yükseldikçe Modern yöntem JPEG'e yaklaşıyor ve bazı noktalarda öne geçiyor.";
 }
 function renderHuffman(h) {
   const card = $("#huffman-card");

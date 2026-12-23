@@ -22,7 +22,7 @@ Zigzag taraması katsayıları düşük frekanstan yüksek frekansa doğru sıra
 dizer. Böylece sondaki sıfırlar uzun bir kuyruk oluşturur ve run-length
 kodlaması bu kuyruğu kısa sembollerle anlatabilir. Ardından Huffman kodlaması
 sık görülen sembollere kısa kodlar verir. Sonuçta ortaya gerçek bir bit akışı
-çıkar ve bu akış .bmb dosyasına yazılır.
+çıkar ve bu akış .yhnp dosyasına yazılır.
 
 Tasarımımızdaki iki önemli karar:
 1. Huffman tablosu bütün karolar ve modlar için bir kez hazırlanır. Böylece
@@ -621,19 +621,19 @@ def encode_tile_payload(tile, down, q, lengths, codes, tables=None):
 
 
 # --------------------------------------------------------------------------
-# .bmb kapsayıcısı
+# .yhnp kapsayıcısı
 # --------------------------------------------------------------------------
-MAGIC = b"BMB1"
+MAGIC = b"YHNP"
 _FIXED_HDR = struct.Struct("<4sBHHBBBB")  # Dosya imzası, sürüm, boyut, karo ve ızgara bilgisi
 
 
-def bmb_header_size(n_tiles, n_modes):
+def yhnp_header_size(n_tiles, n_modes):
     return _FIXED_HDR.size + 2 * n_modes + NSYM + 2 * n_tiles
 
 
-def build_bmb(padded_rgb, width, height, tile_size, rows, cols, mode_specs, selection,
+def build_yhnp(padded_rgb, width, height, tile_size, rows, cols, mode_specs, selection,
               lengths, codes, tile_encoder=None):
-    """Gerçek .bmb dosyasının baytlarını üretir.
+    """Gerçek .yhnp dosyasının baytlarını üretir.
 
     Dosyanın başında sabit bir başlık bulunur. Bu başlıkta görüntü boyutu,
     karo ızgarası, mod listesi, Huffman kod uzunlukları ve her karonun
@@ -659,8 +659,8 @@ def build_bmb(padded_rgb, width, height, tile_size, rows, cols, mode_specs, sele
     return hdr + b"".join(payloads), len(hdr), payloads
 
 
-def parse_bmb(data, return_payloads=False):
-    """Kendi ürettiğimiz .bmb dosyasını baştan sona çözer.
+def parse_yhnp(data, return_payloads=False):
+    """Kendi ürettiğimiz .yhnp dosyasını baştan sona çözer.
 
     Önce sabit başlık okunur ve dosyanın gerçekten bu biçime ait olduğu
     doğrulanır. Ardından mod listesi, Huffman uzunlukları ve karo seçimleri
@@ -673,7 +673,7 @@ def parse_bmb(data, return_payloads=False):
         raise ValueError("Dosya çok kısa")
     magic, ver, width, height, tile_size, cols, rows, n_modes = _FIXED_HDR.unpack_from(data, 0)
     if magic != MAGIC or ver != 1:
-        raise ValueError("Geçersiz .bmb başlığı")
+        raise ValueError("Geçersiz .yhnp başlığı")
     pos = _FIXED_HDR.size
     mode_specs = []
     for _ in range(n_modes):

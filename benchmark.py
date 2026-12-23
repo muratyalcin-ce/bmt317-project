@@ -42,7 +42,7 @@ from allocators import (
     lower_convex_hull,
 )
 from analysis import encode_context, symbols_for_selection
-from codec import parse_bmb
+from codec import parse_yhnp
 from metrics import psnr, ssim
 
 SYN_SIZES = [100, 500, 1000, 5000, 10000, 50000]
@@ -392,7 +392,7 @@ def run_external_reference():
     out = {
         "sample_id": TEST_SAMPLE, "sample_title": sample["title"], "budgets_kb": budgets,
         "note": "Pillow JPEG kalitesi 1..95 araliginda binary search ile butceye sigdirilir (optimize=True). "
-                "Bizim sonuclar gercek .bmb kodlama + decode ile olculur.",
+                "Bizim sonuclar gercek .yhnp kodlama + decode ile olculur.",
         "jpeg_quality": [], "jpeg_bytes": [], "jpeg_psnr": [], "jpeg_ssim": [],
         "modern_bytes": [], "modern_psnr": [], "modern_ssim": [], "modern_wpsnr": [],
         "uniform_bytes": [], "uniform_psnr": [], "uniform_ssim": [], "uniform_wpsnr": [],
@@ -410,7 +410,7 @@ def run_external_reference():
         for key, r in (("modern", r_l), ("uniform", r_u)):
             sel = np.asarray(r["sel"], dtype=np.int64)
             data, _ = encode_context(ctx, padded, sel)
-            dec, info = parse_bmb(data, return_payloads=True)
+            dec, info = parse_yhnp(data, return_payloads=True)
             out[key + "_bytes"].append(int(len(data)))
             out[key + "_psnr"].append(round(float(psnr(rgb, dec)), 2))
             out[key + "_ssim"].append(round(float(ssim(rgb, dec)), 4))

@@ -49,8 +49,8 @@ MIME_OVERRIDE = {
     ".jpeg": "image/jpeg",
     ".png": "image/png",
     ".svg": "image/svg+xml",
-    ".bmv": "application/octet-stream",
-    ".bmb": "application/octet-stream",
+    ".yhnv": "application/octet-stream",
+    ".yhnp": "application/octet-stream",
 }
 
 

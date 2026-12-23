@@ -11,7 +11,7 @@
 <div id="app">
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo">BMB</div>
+      <div class="brand-logo">YHNP</div>
       <div class="brand-text">
         <h1>İçerik Duyarlı Adaptif Sıkıştırma <span>&amp; Bit Bütçesi Optimizasyon Motoru</span></h1>
         <p>BMT317 Algoritmalar dönem projesi için hazırladığımız bu araç, kendi yazdığımız küçük bir JPEG codec'ini dört farklı bit tahsis yöntemiyle birlikte çalıştırıyor. Her şey çevrimdışı, kendi bilgisayarınızda çalışıyor.</p>
@@ -60,7 +60,7 @@
 
     <div id="image-loading" class="loading-overlay hidden">
       <div class="spinner"></div>
-      <div class="loading-text">Görüntüyü analiz ediyoruz: her karo ve aday mod gerçekten kodlanıyor, ardından dört tahsis yöntemi çalıştırılıp <code>.bmb</code> dosyaları yeniden çözülüyor. Bu yüzden işlem birkaç saniye sürebilir.</div>
+      <div class="loading-text">Görüntüyü analiz ediyoruz: her karo ve aday mod gerçekten kodlanıyor, ardından dört tahsis yöntemi çalıştırılıp <code>.yhnp</code> dosyaları yeniden çözülüyor. Bu yüzden işlem birkaç saniye sürebilir.</div>
       <div class="loading-sub">Burada göreceğiniz her sayı gerçek bir kodlama ve çözme işleminden geliyor.</div>
     </div>
 
@@ -109,7 +109,7 @@
         <div class="section-head">
           <div>
             <h2>Aynı bütçeyi dört farklı yöntemle paylaştırıyoruz</h2>
-            <p class="muted">Aşağıdaki dört kart, gerçekten üretilip tekrar çözülmüş birer <code>.bmb</code> dosyasından geliyor. Dosya boyutları, PSNR, WPSNR ve SSIM değerleri doğrudan bu dosyalar üzerinden ölçülüyor.</p>
+            <p class="muted">Aşağıdaki dört kart, gerçekten üretilip tekrar çözülmüş birer <code>.yhnp</code> dosyasından geliyor. Dosya boyutları, PSNR, WPSNR ve SSIM değerleri doğrudan bu dosyalar üzerinden ölçülüyor.</p>
           </div>
           <div class="view-switch">
             <span class="label">Nasıl görüntüleyelim?</span>
@@ -187,8 +187,8 @@
           <div class="chart-box"><canvas id="chart-modes"></canvas></div>
         </div>
         <div class="card chart-card">
-          <h3>Ham görüntüden .bmb dosyasına: ara adımlar</h3>
-          <p class="muted small">Seçtiğiniz yöntem için dosyanın ham RGB görüntüden başlayıp <code>.bmb</code> haline gelene kadar hangi ara büyüklüklerden geçtiğini görüyorsunuz. Kuantize katsayı ve sabit kod değerleri temsili ara adımlar; asıl fark Huffman payload'ı ile nihai dosya arasında ortaya çıkıyor.</p>
+          <h3>Ham görüntüden .yhnp dosyasına: ara adımlar</h3>
+          <p class="muted small">Seçtiğiniz yöntem için dosyanın ham RGB görüntüden başlayıp <code>.yhnp</code> haline gelene kadar hangi ara büyüklüklerden geçtiğini görüyorsunuz. Kuantize katsayı ve sabit kod değerleri temsili ara adımlar; asıl fark Huffman payload'ı ile nihai dosya arasında ortaya çıkıyor.</p>
           <div class="wf-select"><label>Hangi yöntem için gösterilsin?
             <select id="waterfall-method" class="select">
               <option value="lagrangian">Modern (Lagrangian)</option>
@@ -278,7 +278,7 @@
             <button class="btn small" id="video-prev">&lt;</button>
             <button class="btn small" id="video-next">&gt;</button>
           </div>
-          <p class="muted small">Oynatıcılar yalnızca sonucu izlemeniz için burada; mp4 dosyası görüntüleme kolaylığı sağlıyor. Ölçtüğümüz gerçek sıkıştırılmış boyut ise kendi ürettiğimiz <code>.bmv</code> bit akışının bayt sayısı.</p>
+          <p class="muted small">Oynatıcılar yalnızca sonucu izlemeniz için burada; mp4 dosyası görüntüleme kolaylığı sağlıyor. Ölçtüğümüz gerçek sıkıştırılmış boyut ise kendi ürettiğimiz <code>.yhnv</code> bit akışının bayt sayısı.</p>
         </section>
 
         <section class="card">

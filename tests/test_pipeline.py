@@ -1,6 +1,6 @@
 """Görsel ve video akışının baştan sona doğruluğunu sınayan testler.
 
-Testler gerçek .bmb ve .bmv dosyalarının bütçeyi aşmadığını, ölçülen kalite
+Testler gerçek .yhnp ve .yhnv dosyalarının bütçeyi aşmadığını, ölçülen kalite
 değerlerinin tutarlı olduğunu ve içerik duyarlı yöntemlerin Uniform yönteme
 göre daha iyi sonuç verdiğini kontrol eder. İlk çalıştırmada RD bağlamı
 cache klasöründe yoksa bir kez hesaplanır. Testleri çalıştırmak için
@@ -59,7 +59,7 @@ def test_image_pipeline_budget_guarantee():
         assert r["methods"]["lagrangian"]["lam"] is not None
         assert r["methods"]["dp"]["unit_bytes"] >= 1
         assert r["methods"]["dp"]["budget_units"] >= 1
-    print("[PASS] görsel pipeline: %d bütçede gerçek .bmb <= bütçe, PSNR/WPSNR/SSIM tutarlı" % len(seen))
+    print("[PASS] görsel pipeline: %d bütçede gerçek .yhnp <= bütçe, PSNR/WPSNR/SSIM tutarlı" % len(seen))
 
 
 def test_image_content_awareness():
@@ -142,7 +142,11 @@ def test_video_cached_results():
             assert all(len(fr["modes"]) == 40 for fr in e["frames"] if not fr["skip"])
             assert e["psnr_mean"] > 18 and 0 < e["ssim_mean"] <= 1.0
             assert os.path.exists(os.path.join(ROOT, e["mp4_url"].lstrip("/")))
-            assert os.path.exists(os.path.join(ROOT, e["stream_url"].lstrip("/")))
+            assert e["stream_url"].endswith(".yhnv")
+            stream_path = os.path.join(ROOT, e["stream_url"].lstrip("/"))
+            assert os.path.exists(stream_path)
+            with open(stream_path, "rb") as sf:
+                assert sf.read(4) == b"YHNV"
             # skip kareleri sonraki/önceki ile aynı decode görüntüyü kullanır (bit = 1 bayt)
             for fr in e["frames"]:
                 if fr["skip"]:
@@ -150,7 +154,7 @@ def test_video_cached_results():
         # 32 KB'de modern'un uniform'dan belirgin üstün olması beklenir
         if b == 32:
             assert r["methods"]["lagrangian"]["psnr_mean"] > r["methods"]["uniform"]["psnr_mean"] + 0.5
-    print("[PASS] video: 3 bütçede 2 yöntem, .bmv <= bütçe, skip=16, mp4/kare önbelleği mevcut")
+    print("[PASS] video: 3 bütçede 2 yöntem, .yhnv <= bütçe, skip=16, mp4/kare önbelleği mevcut")
 
 
 if __name__ == "__main__":

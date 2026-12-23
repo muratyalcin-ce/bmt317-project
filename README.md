@@ -4,7 +4,7 @@ BMT317 Algoritmalar Dönem Projesi, Gazi Üniversitesi Bilgisayar Mühendisliği
 
 Bu projede kısıtlı bir bant genişliğinde gönderilecek kayıtlı görselleri ve videoları sıkıştıran bir araç geliştirdik. Araç görüntüyü 64x64 karolara ayırıyor ve her karonun içeriğine göre bir önem puanı hesaplıyor. Düz alanlara daha az, kenarlı ve dokulu bölgelere daha çok önem veriyor. Her karo için farklı çözünürlük ve kalite seçenekleri deneniyor. Bu seçeneklerin gerçekten kodlanmasıyla elde edilen boyut ve hata değerleri bir tabloya yazılıyor. Ardından toplam bit bütçesi dört farklı algoritmayla karolara dağıtılıyor.
 
-Seçilen modlar kendi yazdığımız mini-JPEG codec ile gerçek bir `.bmb` veya `.bmv` dosyasına dönüştürülüyor. Dosya daha sonra kendi decoder'ımızla açılıyor. PSNR, SSIM ve WPSNR değerleri ile gerçek dosya boyutu ölçülüyor.
+Seçilen modlar kendi yazdığımız mini-JPEG codec ile gerçek bir `.yhnp` veya `.yhnv` dosyasına dönüştürülüyor. Dosya daha sonra kendi decoder'ımızla açılıyor. PSNR, SSIM ve WPSNR değerleri ile gerçek dosya boyutu ölçülüyor.
 
 ## Kurulum ve çalıştırma
 
@@ -99,7 +99,7 @@ T ve L sırasıyla karo ve mod sayısını, B bütçe birimi sayısını göster
 
 ### Mini-JPEG codec
 
-Codec 8x8 bloklar üzerinde çalışır. Önce DCT dönüşümü uygulanır. Katsayılar kalite değerine göre kuantize edilir, zigzag sırasına dizilir ve sıfır tekrarları kısa sembollerle yazılır. Son adımda kanonik Huffman kodlaması kullanılır. Dosyanın uzantısı `.bmb` olur. Decoder dosyayı okuyup görüntüyü yeniden oluşturur. Her karonun verisi bayt sınırına hizalanır. Bu durum küçük bir boyut kaybına yol açar ama bütçe hesabını kesinleştirir.
+Codec 8x8 bloklar üzerinde çalışır. Önce DCT dönüşümü uygulanır. Katsayılar kalite değerine göre kuantize edilir, zigzag sırasına dizilir ve sıfır tekrarları kısa sembollerle yazılır. Son adımda kanonik Huffman kodlaması kullanılır. Dosyanın uzantısı `.yhnp` olur. Decoder dosyayı okuyup görüntüyü yeniden oluşturur. Her karonun verisi bayt sınırına hizalanır. Bu durum küçük bir boyut kaybına yol açar ama bütçe hesabını kesinleştirir.
 
 ### Video modu
 
@@ -156,7 +156,7 @@ Codec'in ve tahsis yöntemlerinin temel mantığı bize ait. DCT dönüşümü, 
 
 ## Testler
 
-Üç test dosyası da geçmektedir. Codec testi dosya yapısını ve karo kodlama çözme işlemini doğrular. Tahsis testi dört yöntemin bütçe sınırını aşmadığını ve DP'nin küçük problemlerde brute-force ile aynı sonucu verdiğini kontrol eder. Pipeline testi gerçek `.bmb` dosyasının bütçeye sığdığını, kalite metriklerini ve video sonuçlarını doğrular.
+Üç test dosyası da geçmektedir. Codec testi dosya yapısını ve karo kodlama çözme işlemini doğrular. Tahsis testi dört yöntemin bütçe sınırını aşmadığını ve DP'nin küçük problemlerde brute-force ile aynı sonucu verdiğini kontrol eder. Pipeline testi gerçek `.yhnp` dosyasının bütçeye sığdığını, kalite metriklerini ve video sonuçlarını doğrular.
 
 ## Sınırlamalar
 

@@ -38,8 +38,8 @@ from PIL import Image
 import codec
 from codec import (
     NSYM, TILE_SIZE, quantized_to_symbols, reconstruct_from_fz, quantize_tile,
-    build_huffman_lengths, canonical_codes, symbol_bit_counts, build_bmb,
-    quant_tables_for_q, encode_tile_payload, parse_bmb, bmb_header_size,
+    build_huffman_lengths, canonical_codes, symbol_bit_counts, build_yhnp,
+    quant_tables_for_q, encode_tile_payload, parse_yhnp, yhnp_header_size,
 )
 
 # Aday mod listesindeki her çift bir küçültme çarpanı ve bir kalite değerinden oluşur.
@@ -199,7 +199,7 @@ dashboard ve tahsis yöntemleri tarafından kullanılır.
     nsyms_arr = nsyms_arr[:, order]
     ampbits_arr = ampbits_arr[:, order]
     D_arr = sse_arr * weights.ravel()[:, None]
-    header_bytes = int(bmb_header_size(T, M))
+    header_bytes = int(yhnp_header_size(T, M))
     min_payload = int(bytes_arr[:, 0].sum())
     max_payload = int(bytes_arr[:, -1].sum())
     ctx = {
@@ -263,7 +263,7 @@ güvenebiliriz.
 
 
 def encode_context(ctx, padded_rgb, selection):
-    """Seçilen modlarla gerçek .bmb dosyasını üretir ve boyutunu doğrular.
+    """Seçilen modlarla gerçek .yhnp dosyasını üretir ve boyutunu doğrular.
 
 Her karo seçilen modun çözünürlük ve kalite değerleriyle kodlanır. Karoların
 bayt dizileri başlığın arkasına eklenir. Oluşan dosyanın boyutu RD tablosundaki
@@ -284,7 +284,7 @@ tahminle karşılaştırılır. İki değer farklıysa bu bir hata olarak bildir
             tile, md["down"], q, lengths, codes, tables=table_cache[q])
         return payload
 
-    data, hdr_len, payloads = build_bmb(
+    data, hdr_len, payloads = build_yhnp(
         padded_rgb, ctx["width"], ctx["height"], ctx["tile_size"],
         ctx["rows"], ctx["cols"], [(m["down"], m["q"]) for m in modes],
         selection, lengths, codes, tile_encoder=tile_encoder)

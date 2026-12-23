@@ -1,7 +1,7 @@
 """Codec ve kalite metriklerinin doğruluğunu sınayan testler.
 
 Burada Huffman kodlarının geçerli olduğu, bir karonun kodlanıp çözüldüğünde
-aynı katsayıları geri verdiği ve .bmb dosya yapısının doğru kurulduğu kontrol
+aynı katsayıları geri verdiği ve .yhnp dosya yapısının doğru kurulduğu kontrol
 edilir. Metriklerin de bilinen temel özellikleri sağlaması beklenir. Testleri
 çalıştırmak için python3 tests/test_codec.py komutunu kullanabilirsiniz.
 """
@@ -16,7 +16,7 @@ from codec import (
     NSYM, quant_tables_for_q, quantize_tile, reconstruct_from_fz,
     quantized_to_symbols, build_huffman_lengths, canonical_codes,
     symbol_bit_counts, encode_symbol_stream, decode_tile_from_stream,
-    build_decode_table, build_bmb, parse_bmb, bmb_header_size,
+    build_decode_table, build_yhnp, parse_yhnp, yhnp_header_size,
     quant_tables_for_q, TILE_SIZE,
 )
 from metrics import psnr, ssim, wpsnr
@@ -94,7 +94,7 @@ def test_tile_roundtrip():
     print("[PASS] karo roundtrip (gerçek bit akışı -> decoder), PSNR Q30=%.2f Q92=%.2f" % (psnrs[0], psnrs[-1]))
 
 
-def test_bmb_container():
+def test_yhnp_container():
     rng = np.random.default_rng(11)
     h, w = 70, 130  # 64'ün katı değil: dolgu + kırpma testi
     padded = rng.integers(0, 256, (128, 192, 3), dtype=np.uint8)
@@ -121,18 +121,19 @@ def test_bmb_container():
         syms, al, av = quantized_to_symbols(fz)
         return encode_symbol_stream(syms, al, av, lengths, codes)
 
-    data, hdr_len, payloads = build_bmb(
+    data, hdr_len, payloads = build_yhnp(
         padded, w, h, 64, rows, cols, modes, selection, lengths, codes, tile_encoder=tile_encoder)
-    assert hdr_len == bmb_header_size(rows * cols, len(modes))
+    assert data[:4] == b"YHNP"
+    assert hdr_len == yhnp_header_size(rows * cols, len(modes))
     assert len(data) == hdr_len + sum(len(p) for p in payloads)
-    dec, info = parse_bmb(data)
+    dec, info = parse_yhnp(data)
     assert dec.shape == (h, w, 3)
     assert info["header_bytes"] == hdr_len
     assert info["selection"] == selection
     assert len(info["payload_sizes"]) == rows * cols
     assert sum(info["payload_sizes"]) == sum(len(p) for p in payloads)
     assert psnr(padded[:h, :w], dec) > 15
-    print("[PASS] .bmb kapsayıcı: başlık=%d B, toplam=%d B, PSNR=%.2f" %
+    print("[PASS] .yhnp kapsayıcı: başlık=%d B, toplam=%d B, PSNR=%.2f" %
           (hdr_len, len(data), psnr(padded[:h, :w], dec)))
 
 
@@ -140,5 +141,5 @@ if __name__ == "__main__":
     test_metrics()
     test_quant_and_huffman()
     test_tile_roundtrip()
-    test_bmb_container()
+    test_yhnp_container()
     print("\nTÜM CODEC TESTLERİ GEÇTİ")
